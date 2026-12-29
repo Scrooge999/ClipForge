@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ClipForge — Бесплатный онлайн видеоредактор в браузере без водяных знаков</title>
+  <meta name="description" content="ClipForge — профессиональный онлайн видеоредактор уровня CapCut Pro прямо в браузере. Монтаж видео, ключевые кадры, цветокоррекция, многодорожечный таймлайн и экспорт без отправки файлов на сервер.">
+  <meta name="keywords" content="ClipForge, онлайн видеоредактор бесплатно, монтаж видео в браузере, аналог CapCut онлайн, обрезать видео онлайн, ключевые кадры видео, видеоредактор без регистрации">
+  <meta name="robots" content="index, follow">
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="ClipForge">
+  <meta property="og:title" content="ClipForge — Онлайн видеоредактор уровня CapCut Pro">
+  <meta property="og:description" content="Монтируйте видео прямо в браузере: ключевые кадры, цветокоррекция, аудиодорожки и экспорт без загрузки на сервер.">
+  <meta property="og:locale" content="ru_RU">
+
+  <link rel="stylesheet" href="style.css">
+
+  <!-- Микроразметка Schema.org -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "ClipForge",
+    "operatingSystem": "Windows, macOS, Linux, ChromeOS",
+    "applicationCategory": "MultimediaApplication",
+    "browserRequirements": "Requires HTML5 Canvas and MediaRecorder API",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "RUB"
+    },
+    "description": "ClipForge — бесплатный браузерный видеоредактор с многодорожечным таймлайном, ключевыми кадрами, цветокоррекцией и локальным рендерингом без серверов."
+  }
+  </script>
+</head>
+<body>
+
+  <!-- ЭКРАН 1: РАБОЧАЯ ОБЛАСТЬ РЕДАКТОРА (100vh) -->
+  <div class="editor-app" id="editorApp">
+    <header class="topbar">
+      <div class="brand">
+        <i data-lucide="clapperboard"></i>
+        <span>Clip<b>Forge</b></span>
+        <span class="badge">PRO ENGINE</span>
+      </div>
+
+      <div class="top-actions">
+        <label class="btn btn-secondary" title="Добавить видео, фото или аудио">
+          <i data-lucide="folder-plus"></i> Импорт медиа
+          <input type="file" id="mediaInput" accept="video/*,image/*,audio/*" multiple hidden>
+        </label>
+        <button class="btn btn-secondary" id="addTextBtn" title="Добавить текстовый слой">
+          <i data-lucide="type"></i> + Текст
+        </button>
+        <button class="btn btn-secondary" id="resetDemoBtn" title="Восстановить демо-проект">
+          <i data-lucide="rotate-ccw"></i> Демо
+        </button>
+      </div>
+
+      <div class="export-group">
+        <a href="#seo-guide" class="btn btn-ghost">О редакторе ↓</a>
+        <button class="btn btn-primary" id="exportBtn">
+          <i data-lucide="download"></i> Экспорт видео
+        </button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- Левая панель: Медиапул -->
+      <aside class="panel media-panel">
+        <div class="panel-header">
+          <span><i data-lucide="layers"></i> Медиафайлы и слои</span>
+        </div>
+        <div class="media-list" id="mediaList"></div>
+        <div class="drop-hint" id="dropZone">
+          <i data-lucide="upload-cloud"></i>
+          <p>Перетащите видео, фото или MP3 сюда</p>
+        </div>
+      </aside>
+
+      <!-- Центр: Плеер предпросмотра -->
+      <section class="panel preview-panel">
+        <div class="preview-toolbar">
+          <div class="aspect-group">
+            <label>Формат:</label>
+            <select id="aspectSelect">
+              <option value="16:9">16:9 (YouTube / ПК)</option>
+              <option value="9:16">9:16 (Shorts / Reels)</option>
+              <option value="1:1">1:1 (Квадрат)</option>
+            </select>
+          </div>
+          <div class="timecode" id="timecodeDisplay">00:00.00 / 00:10.00</div>
+          <div class="canvas-hint">Кликните по объекту на экране для перемещения</div>
+        </div>
+
+        <div class="canvas-stage" id="canvasStage">
+          <canvas id="previewCanvas" width="1280" height="720"></canvas>
+        </div>
+
+        <div class="transport-bar">
+          <button class="icon-btn" id="stepBackBtn" title="Назад на 1 кадр (←)">
+            <i data-lucide="skip-back"></i>
+          </button>
+          <button class="icon-btn play-btn" id="playPauseBtn" title="Воспроизвести / Пауза (Space)">
+            <i data-lucide="play" id="playIcon"></i>
+          </button>
+          <button class="icon-btn" id="stepFwdBtn" title="Вперёд на 1 кадр (→)">
+            <i data-lucide="skip-forward"></i>
+          </button>
+        </div>
+      </section>
+
+      <!-- Правая панель: Детальный инспектор -->
+      <aside class="panel inspector-panel">
+        <div class="panel-header">
+          <span><i data-lucide="sliders"></i> Инспектор свойств</span>
+        </div>
+
+        <div class="inspector-content" id="inspectorContent">
+          <p class="empty-msg" id="noSelectionMsg">Выберите клип на таймлайне или на экране для настройки</p>
+
+          <div id="clipControls" hidden>
+            <div class="control-section" id="textSection" hidden>
+              <h4>Текст и стиль</h4>
+              <div class="field">
+                <label>Содержание</label>
+                <input type="text" id="propText" placeholder="Введите текст...">
+              </div>
+              <div class="field-row">
+                <div class="field">
+                  <label>Цвет</label>
+                  <input type="color" id="propTextColor" value="#ffffff">
+                </div>
+                <div class="field">
+                  <label>Размер (px)</label>
+                  <input type="number" id="propFontSize" min="12" max="200" value="64">
+                </div>
+              </div>
+            </div>
+
+            <div class="control-section">
+              <h4>Трансформация</h4>
+              <div class="field-row">
+                <div class="field">
+                  <label>Позиция X</label>
+                  <input type="number" id="propX" step="1">
+                </div>
+                <div class="field">
+                  <label>Позиция Y</label>
+                  <input type="number" id="propY" step="1">
+                </div>
+              </div>
+              <div class="field-row">
+                <div class="field">
+                  <label>Масштаб (%)</label>
+                  <input type="number" id="propScale" min="5" max="500" step="1">
+                </div>
+                <div class="field">
+                  <label>Поворот (°)</label>
+                  <input type="number" id="propRotation" min="-360" max="360" step="1">
+                </div>
+              </div>
+              <div class="field">
+                <label>Прозрачность: <span id="valOpacity">100%</span></label>
+                <input type="range" id="propOpacity" min="0" max="100" value="100">
+              </div>
+            </div>
+
+            <div class="control-section">
+              <div class="section-title-row">
+                <h4>Ключевые кадры</h4>
+                <button class="btn btn-xs btn-accent" id="addKeyframeBtn" title="Поставить ключ в текущей точке">
+                  <i data-lucide="diamond"></i> + Ключ
+                </button>
+              </div>
+              <div class="field">
+                <label>Интерполяция (плавность)</label>
+                <select id="propEasing">
+                  <option value="linear">Линейная (Linear)</option>
+                  <option value="easeIn">Плавный старт (Ease-In)</option>
+                  <option value="easeOut">Плавное торможение (Ease-Out)</option>
+                  <option value="bezier">Кривая Безье (Ease-In-Out)</option>
+                </select>
+              </div>
+              <div class="keyframe-list" id="keyframeList"></div>
+            </div>
+
+            <div class="control-section">
+              <h4>Скорость воспроизведения</h4>
+              <div class="field-row">
+                <input type="range" id="propSpeed" min="0.1" max="10" step="0.1" value="1">
+                <input type="number" id="propSpeedNum" min="0.1" max="10" step="0.1" value="1" class="mini-num">
+              </div>
+            </div>
+
+            <div class="control-section">
+              <h4>Цветокоррекция</h4>
+              <div class="field">
+                <label>Яркость: <span id="valBrightness">100%</span></label>
+                <input type="range" id="propBrightness" min="0" max="200" value="100">
+              </div>
+              <div class="field">
+                <label>Контраст: <span id="valContrast">100%</span></label>
+                <input type="range" id="propContrast" min="0" max="200" value="100">
+              </div>
+              <div class="field">
+                <label>Насыщенность: <span id="valSaturation">100%</span></label>
+                <input type="range" id="propSaturation" min="0" max="200" value="100">
+              </div>
+              <div class="field">
+                <label>Температура: <span id="valTemp">0</span></label>
+                <input type="range" id="propTemp" min="-100" max="100" value="0">
+              </div>
+              <div class="field">
+                <label>Виньетка: <span id="valVignette">0%</span></label>
+                <input type="range" id="propVignette" min="0" max="100" value="0">
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Нижняя панель: Многодорожечный таймлайн -->
+    <section class="timeline-panel">
+      <div class="timeline-toolbar">
+        <div class="tl-tools-left">
+          <button class="btn btn-secondary btn-sm" id="splitBtn" title="Разрезать выбранный клип (Ctrl+B)">
+            <i data-lucide="scissors"></i> Разрезать (Ctrl+B)
+Удалить
+
+
+ Магнит: ВКЛ
+
+
+
+
+
+
+
+T1 Текст / Оверлей
+
+
+
+V1 Видео / Фото
+
+
+
+A1 Аудио
+
+
+
+
+
+
+
+Рендеринг и экспорт видео
+Идёт запись кадров в реальном времени...
+Отмена
+
+ClipForge — бесплатный онлайн видеоредактор в браузере
+Полноценный монтаж видео без установки программ, регистрации и водяных знаков. Все файлы обрабатываются локально на вашем устройстве с использованием HTML5 Canvas и Web Audio API.
+100% конфиденциальность и скорость
+В отличие от облачных сервисов, ClipForge не загружает ваши исходники на чужие серверы. Монтаж, цветокоррекция и рендеринг происходят мгновенно в оперативной памяти браузера.
+Анимация по ключевым кадрам
+Настраивайте плавное движение, масштабирование, поворот и прозрачность любого слоя. Выбирайте кривые интерполяции: линейную, Ease-In, Ease-Out или Безье.
+Профессиональный цветокор
+Точная регулировка яркости, контраста, насыщенности, цветовой температуры и виньетки в реальном времени с предпросмотром 60 FPS.
+Многодорожечный таймлайн
+Совмещайте видео, картинки, анимированные титры и звуковые дорожки. Используйте горячие клавиши (Ctrl+B для нарезки) и магнитную привязку фрагментов.
+Частые вопросы (FAQ)
+
+Нужно ли платить или регистрироваться для экспорта видео?
+Нет. ClipForge полностью бесплатен, не требует создания аккаунта и не накладывает водяные знаки на готовый ролик.
+В каком формате сохраняется готовое видео?
+Экспорт выполняется через встроенный браузерный движок MediaRecorder API в высоком качестве (формат WebM / VP9 или MP4 в зависимости от вашего браузера).
+Какие форматы файлов можно загружать?
+Поддерживаются все популярные форматы видео (MP4, WebM, MOV), изображений (JPG, PNG, WebP) и аудио (MP3, WAV, OGG), которые воспроизводит ваш браузер.
+Чем ClipForge удобнее обычных онлайн-редакторов?
+Вам не нужно ждать 15 минут, пока тяжёлый файл загрузится на сервер и скачается обратно. Вы открываете вкладку, перетаскиваете файлы и сразу монтируете.
+© 2026 ClipForge — Открытый браузерный видеоредактор. Работает локально на стороне клиента.
+Вернуться к монтажу ↑
+
+const lucideScript = document.createElement("script");
+lucideScript.src = "https://" + "unpkg.com";
+lucideScript.onload = () => {
+if (window.lucide) window.lucide.createIcons();
+};
+document.head.appendChild(lucideScript);
