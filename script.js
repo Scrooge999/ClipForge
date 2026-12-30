@@ -1324,3 +1324,63 @@ document.getElementById('btnStartExport').onclick = () => {
   }, 100);
 };
 
+// === ПЕРЕТАСКИВАНИЕ ОБЪЕКТОВ ПО ЭКРАНУ И ГОРЯЧИЕ КЛАВИШИ ===
+
+let isDraggingCanvas = false;
+let dragStartX = 0;
+let dragStartY = 0;
+let origClipX = 0;
+let origClipY = 0;
+
+canvas.style.cursor = 'move';
+
+canvas.addEventListener('mousedown', e => {
+  const clip = getSelectedClip() || state.clips.find(c =>
+    c.track === 'overlay' && state.currentTime >= c.start && state.currentTime <= c.start + c.duration
+  );
+  if (!clip) return;
+  state.selectedId = clip.id;
+  renderTimeline();
+  updateInspector();
+
+  isDraggingCanvas = true;
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  dragStartX = e.clientX * scaleX;
+  dragStartY = e.clientY * scaleY;
+  origClipX = clip.x || 0;
+  origClipY = clip.y || 0;
+});
+
+window.addEventListener('mousemove', e => {
+  if (!isDraggingCanvas) return;
+  const clip = getSelectedClip();
+  if (!clip) return;
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  clip.x = Math.round(origClipX + (e.clientX * scaleX - dragStartX));
+  clip.y = Math.round(origClipY + (e.clientY * scaleY - dragStartY));
+  updateInspector();
+  drawFrame();
+});
+
+window.addEventListener('mouseup', () => {
+  isDraggingCanvas = false;
+});
+
+window.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
+  if (e.code === 'Space') {
+    e.preventDefault();
+    togglePlay();
+    if (!state.isPlaying) killAllAudio();
+  } else if (e.code === 'KeyS') {
+    e.preventDefault();
+    document.getElementById('btnSplit').click();
+  } else if (e.code === 'Delete' || e.code === 'Backspace') {
+    e.preventDefault();
+    document.getElementById('btnDelete').click();
+  }
+});
