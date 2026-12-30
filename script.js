@@ -892,3 +892,227 @@ function generateSfxWav(type) {
   }
   return URL.createObjectURL(new Blob(new Array(buffer), { type: 'audio/wav' }));
 }
+
+function getTargetClip() {
+  let clip = getSelectedClip();
+  if (!clip) {
+    clip = state.clips.find(c => c.track === 'video' && state.currentTime >= c.start && state.currentTime <= c.start + c.duration) || state.clips.find(c => c.track === 'video');
+    if (clip) {
+      state.selectedId = clip.id;
+      renderTimeline();
+      updateInspector();
+    }
+  }
+  return clip;
+}
+
+document.querySelectorAll('#filterPresets .preset-card').forEach(btn => {
+  btn.onclick = () => {
+    const clip = getTargetClip();
+    if (!clip) return;
+    saveHistory();
+    clip.filter = btn.dataset.filter;
+    document.querySelectorAll('#filterPresets .preset-card').forEach(b => b.style.borderColor = '');
+    btn.style.borderColor = 'var(--accent)';
+    drawFrame();
+  };
+});
+
+document.querySelectorAll('#transitionPresets .preset-card').forEach(btn => {
+  btn.onclick = () => {
+    const clip = getTargetClip();
+    if (!clip) return;
+    saveHistory();
+    clip.transition = btn.dataset.trans;
+    document.querySelectorAll('#transitionPresets .preset-card').forEach(b => b.style.borderColor = '');
+    btn.style.borderColor = 'var(--accent)';
+    state.currentTime = clip.start;
+    drawFrame();
+    if (clip.transition !== 'none') {
+      togglePlay(true);
+      setTimeout(() => {
+        if (state.currentTime - clip.start >= 0.7) togglePlay(false);
+      }, 750);
+    }
+  };
+});
+
+document.getElementById('inpSpeed').addEventListener('input', e => {
+  const clip = getSelectedClip();
+  if (!clip) return;
+  const newSpeed = parseFloat(e.target.value);
+  if (!clip.baseDuration) clip.baseDuration = clip.duration * (clip.speed || 1);
+  clip.speed = newSpeed;
+  clip.duration = Math.max(0.2, clip.baseDuration / newSpeed);
+  document.getElementById('valSpeed').textContent = newSpeed + 'x';
+  updateTotalDuration();
+  renderTimeline();
+  drawFrame();
+});
+
+const chromaCanvas = document.createElement('canvas');
+const chromaCtx = chromaCanvas.getContext('2d', { willReadFrequently: true });
+
+function applyChromaKey(sourceEl, w, h, hexColor, tolerance) {
+  chromaCanvas.width = Math.max(1, Math.floor(w));
+  chromaCanvas.height = Math.max(1, Math.floor(h));
+  chromaCtx.clearRect(0, 0, chromaCanvas.width, chromaCanvas.height);
+  chromaCtx.drawImage(sourceEl, 0, 0, chromaCanvas.width, chromaCanvas.height);
+
+  const imgData = chromaCtx.getImageData(0, 0, chromaCanvas.width, chromaCanvas.height);
+  const data = imgData.data;
+  const tr = parseInt(hexColor.slice(1, 3), 16);
+  const tg = parseInt(hexColor.slice(3, 5), 16);
+  const tb = parseInt(hexColor.slice(5, 7), 16);
+  const tolSq = tolerance * tolerance * 3;
+
+  for (let i = 0; i < data.length; i += 4) {
+    const dr = data.at(i) - tr;
+    const dg = data.at(i + 1) - tg;
+    const db = data.at(i + 2) - tb;
+    if (dr * dr + dg * dg + db * db <= tolSq) {
+      data[i + 3] = 0;
+    }
+  }
+  chromaCtx.putImageData(imgData, 0, 0);
+  return chromaCanvas;
+}
+
+drawFrame = function() {
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  const activeClips = state.clips.filter(c =>
+    c.track !== 'audio' && state.currentTime >= c.start && state.currentTime <= c.start + c.duration
+  );
+
+  activeClips.sort((a, b) => (a.track === 'video' ? -1 : 1));
+
+  activeClips.forEach(clip => {
+    const localTime = (state.currentTime - clip.start) * (clip.speed || 1) + (clip.offset || 0);
+    const elapsed = state.currentTime - clip.start;
+
+    ctx.save();
+    let alpha = (clip.opacity ?? 100) / 100;
+    let extraScale = 1;
+    let offsetX = 0;
+
+    if (clip.transition === 'fade' && elapsed < 0.7) alpha *= (elapsed / 0.7);
+    if (clip.transition === 'zoom' && elapsed < 0.7) extraScale = 0.6 + 0.4 * (elapsed / 0.7);
+    if (clip.transition === 'slide' && elapsed < 0.6) offsetX = (1 - elapsed / 0.6) * canvas.width;
+
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+    ctx.filter = getFilterString(clip);
+
+    const cx = canvas.width / 2 + (clip.x || 0) + offsetX;
+    const cy = canvas.height / 2 + (clip.y || 0);
+    const sc = ((clip.scale || 100) / 100) * extraScale;
+
+    ctx.translate(cx, cy);
+    ctx.rotate(((clip.rot || 0) * Math.PI) / 180);
+    ctx.scale(sc, sc);
+
+    if (clip.type === 'video' && clip.el) {
+      if (Math.abs(clip.el.currentTime - localTime) > 0.25 && !state.isPlaying) {
+        clip.el.currentTime = Math.min(clip.el.duration || 0, localTime);
+      }
+      const ratio = Math.min(canvas.width / (clip.el.videoWidth || 1280), canvas.height / (clip.el.videoHeight || 720));
+      const w = (clip.el.videoWidth || 1280) * ratio;
+      const h = (clip.el.videoHeight || 720) * ratio;
+      const src = clip.chroma ? applyChromaKey(clip.el, w, h, clip.chromaColor || '#00ff00', clip.chromaTol || 60) : clip.el;
+      ctx.drawImage(src, -w / 2, -h / 2, w, h);
+    } else if (clip.type === 'image' && clip.el) {
+      const ratio = Math.min(canvas.width / clip.el.width, canvas.height / clip.el.height);
+      const w = clip.el.width * ratio;
+      const h = clip.el.height * ratio;
+      const src = clip.chroma ? applyChromaKey(clip.el, w, h, clip.chromaColor || '#00ff00', clip.chromaTol || 60) : clip.el;
+      ctx.drawImage(src, -w / 2, -h / 2, w, h);
+    } else if (clip.type === 'text') {
+      ctx.font = 'bold 54px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      if (clip.textStyle === 'subtitle') {
+        const metrics = ctx.measureText(clip.text);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
+        ctx.fillRect(-metrics.width / 2 - 20, -36, metrics.width + 40, 72);
+      }
+      if (clip.textStyle === 'neon') {
+        ctx.shadowColor = '#00f2fe';
+        ctx.shadowBlur = 24;
+      }
+      ctx.fillStyle = clip.color || '#ffffff';
+      ctx.fillText(clip.text, 0, 0);
+    } else if (clip.type === 'sticker') {
+      ctx.font = '120px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(clip.text, 0, 0);
+    }
+
+    if (clip.transition === 'flash' && elapsed < 0.3) {
+      ctx.fillStyle = `rgba(255,255,255,${1 - elapsed / 0.3})`;
+      ctx.fillRect(-canvas.width, -canvas.height, canvas.width * 2, canvas.height * 2);
+    }
+
+    ctx.restore();
+  });
+
+  document.getElementById('currentTime').textContent = formatTime(state.currentTime);
+  playhead.style.left = (130 + state.currentTime * state.zoom) + 'px';
+};
+
+drawFrame();
+
+// === ФИКС МГНОВЕННОЙ ОСТАНОВКИ МУЗЫКИ И НЕЗАВИСИМЫХ АУДИОКЛИПОВ ===
+
+const origAddClipFromMedia = addClipFromMedia;
+addClipFromMedia = function(item) {
+  let clonedItem = item;
+  if (item.type === 'audio' && item.url) {
+    clonedItem = { ...item, el: new Audio(item.url) };
+  }
+  origAddClipFromMedia(clonedItem);
+};
+
+function stopAllMediaNow() {
+  state.media.forEach(m => {
+    if (m.el && typeof m.el.pause === 'function') m.el.pause();
+  });
+  state.clips.forEach(c => {
+    if (c.el && typeof c.el.pause === 'function') c.el.pause();
+  });
+}
+
+syncMediaPlayback = function(play) {
+  if (!play) {
+    stopAllMediaNow();
+    return;
+  }
+  state.clips.forEach(c => {
+    if (!c.el) return;
+    const inRange = state.currentTime >= c.start && state.currentTime <= c.start + c.duration;
+    if (inRange) {
+      c.el.playbackRate = c.speed || 1;
+      c.el.volume = Math.min(1, (c.volume ?? 100) / 100);
+      const target = (state.currentTime - c.start) * (c.speed || 1) + (c.offset || 0);
+      if (Math.abs(c.el.currentTime - target) > 0.3) c.el.currentTime = target;
+      if (c.el.paused) c.el.play().catch(() => {});
+    } else if (!c.el.paused) {
+      c.el.pause();
+    }
+  });
+};
+
+document.getElementById('btnToStart').onclick = () => {
+  togglePlay(false);
+  state.currentTime = 0;
+  stopAllMediaNow();
+  drawFrame();
+};
+
+document.getElementById('btnToEnd').onclick = () => {
+  togglePlay(false);
+  state.currentTime = state.duration;
+  stopAllMediaNow();
+  drawFrame();
+};
