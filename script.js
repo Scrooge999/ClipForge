@@ -1214,3 +1214,113 @@ document.getElementById('btnSplit').onclick = () => {
   });
 };
 
+// === ПРОФЕССИОНАЛЬНЫЙ ЭКСПОРТ: ВСЕ РАЗРЕШЕНИЯ, БИТРЕЙТ И ЗАПИСЬ ЗВУКА ===
+
+const resSelect = document.getElementById('exportRes');
+if (resSelect) {
+  resSelect.innerHTML = `
+    <option value="480">480p SD (Эконом)</option>
+    <option value="720">720p HD</option>
+    <option value="1080" selected>1080p Full HD</option>
+    <option value="1440">2K QHD (1440p)</option>
+    <option value="2160">4K Ultra HD (2160p)</option>
+  `;
+
+  if (!document.getElementById('exportBitrate')) {
+    const qLabel = document.createElement('label');
+    qLabel.innerHTML = `Качество / Битрейт:
+      <select id="exportBitrate" class="select-dark">
+        <option value="2500000">Среднее (2.5 Мбит/с — лёгкий файл)</option>
+        <option value="8000000" selected>Высокое (8 Мбит/с — YouTube / TikTok)</option>
+        <option value="25000000">Максимальное (25 Мбит/с — Мастер-качество)</option>
+      </select>`;
+    resSelect.parentElement.after(qLabel);
+  }
+}
+
+document.getElementById('btnStartExport').onclick = () => {
+  if (state.duration <= 0) return;
+
+  const targetH = parseInt(document.getElementById('exportRes').value, 10);
+  const fps = parseInt(document.getElementById('exportFps').value, 10);
+  const bitrate = parseInt(document.getElementById('exportBitrate').value, 10);
+
+  const origW = canvas.width;
+  const origH = canvas.height;
+  const ratio = origW / origH;
+
+  if (ratio >= 1) {
+    canvas.height = targetH;
+    canvas.width = Math.round(targetH * ratio);
+  } else {
+    canvas.width = targetH;
+    canvas.height = Math.round(targetH / ratio);
+  }
+
+  const progressBox = document.getElementById('exportProgressBox');
+  const bar = document.getElementById('exportBar');
+  const statusText = document.getElementById('exportStatusText');
+  progressBox.classList.remove('hidden');
+
+  const videoStream = canvas.captureStream(fps);
+  const combinedTracks = new Array(...videoStream.getVideoTracks());
+
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    const exportAc = new AudioCtx();
+    const dest = exportAc.createMediaStreamDestination();
+    state.clips.forEach(c => {
+      if (c.el && !c.el._routed) {
+        try {
+          const src = exportAc.createMediaElementSource(c.el);
+          src.connect(dest);
+          src.connect(exportAc.destination);
+          c.el._routed = true;
+        } catch (err) {}
+      }
+    });
+    dest.stream.getAudioTracks().forEach(t => combinedTracks.push(t));
+  } catch (e) {}
+
+  const finalStream = new MediaStream(combinedTracks);
+  const useMp4 = MediaRecorder.isTypeSupported('video/mp4');
+  const mime = useMp4 ? 'video/mp4' : 'video/webm';
+  const ext = useMp4 ? '.mp4' : '.webm';
+
+  const recorder = new MediaRecorder(finalStream, { mimeType: mime, videoBitsPerSecond: bitrate });
+  const chunks = new Array();
+
+  recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+  recorder.onstop = () => {
+    canvas.width = origW;
+    canvas.height = origH;
+    drawFrame();
+
+    const blob = new Blob(chunks, { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = (document.getElementById('projectName').value || 'ClipForge_Video') + '_' + targetH + 'p' + ext;
+    a.click();
+
+    progressBox.classList.add('hidden');
+    exportModal.classList.add('hidden');
+    togglePlay(false);
+    killAllAudio();
+  };
+
+  state.currentTime = 0;
+  recorder.start();
+  togglePlay(true);
+
+  const timer = setInterval(() => {
+    const pct = Math.min(100, Math.round((state.currentTime / state.duration) * 100));
+    bar.style.width = pct + '%';
+    statusText.textContent = `Рендеринг ${targetH}p (${fps} FPS): ${pct}%`;
+    if (!state.isPlaying || state.currentTime >= state.duration) {
+      clearInterval(timer);
+      if (recorder.state !== 'inactive') recorder.stop();
+    }
+  }, 100);
+};
+
