@@ -1116,3 +1116,101 @@ document.getElementById('btnToEnd').onclick = () => {
   stopAllMediaNow();
   drawFrame();
 };
+
+// === ПЕРЕХОДЫ В ТОЧКЕ КУРСОРА (БЕГУНКА) ===
+
+document.querySelectorAll('#transitionPresets .preset-card').forEach(btn => {
+  btn.onclick = () => {
+    const clip = getTargetClip();
+    if (!clip) return;
+    saveHistory();
+    clip.transition = btn.dataset.trans;
+    document.querySelectorAll('#transitionPresets .preset-card').forEach(b => b.style.borderColor = '');
+    btn.style.borderColor = 'var(--accent)';
+
+    const inside = state.currentTime > clip.start + 0.3 && state.currentTime < clip.start + clip.duration - 0.2;
+    clip.transTime = inside ? state.currentTime : clip.start;
+    state.currentTime = clip.transTime;
+
+    drawFrame();
+    if (clip.transition !== 'none') {
+      togglePlay(true);
+      setTimeout(() => {
+        if (state.currentTime - clip.transTime >= 0.7) togglePlay(false);
+      }, 750);
+    }
+  };
+});
+
+const prevDrawFrame = drawFrame;
+drawFrame = function() {
+  const savedStarts = new Map();
+  state.clips.forEach(c => {
+    if (c.transTime && c.transTime > c.start && c.transTime < c.start + c.duration) {
+      savedStarts.set(c.id, c.start);
+      if (state.currentTime >= c.transTime) {
+        c.start = c.transTime;
+      }
+    }
+  });
+
+  prevDrawFrame();
+
+  state.clips.forEach(c => {
+    if (savedStarts.has(c.id)) {
+      c.start = savedStarts.get(c.id);
+    }
+  });
+};
+
+// === ЖЕЛЕЗОБЕТОННЫЙ РУБИЛЬНИК ВСЕХ ЗВУКОВ ===
+
+const allAudioNodes = new Array();
+const OrigAudio = window.Audio;
+window.Audio = function(src) {
+  const a = new OrigAudio(src);
+  allAudioNodes.push(a);
+  return a;
+};
+
+state.media.forEach(m => { if (m.el instanceof OrigAudio) allAudioNodes.push(m.el); });
+state.clips.forEach(c => { if (c.el instanceof OrigAudio) allAudioNodes.push(c.el); });
+
+function killAllAudio() {
+  allAudioNodes.forEach(a => {
+    try { a.pause(); } catch (e) {}
+  });
+  state.clips.forEach(c => {
+    if (c.el && typeof c.el.pause === 'function') {
+      try { c.el.pause(); } catch (e) {}
+    }
+  });
+}
+
+const baseTogglePlay = togglePlay;
+togglePlay = function(force) {
+  baseTogglePlay(force);
+  if (!state.isPlaying) {
+    killAllAudio();
+  }
+};
+
+document.getElementById('btnPlayPause').onclick = () => {
+  togglePlay();
+  if (!state.isPlaying) killAllAudio();
+};
+
+document.getElementById('btnDelete').addEventListener('click', () => {
+  killAllAudio();
+});
+
+const baseSplit = document.getElementById('btnSplit').onclick;
+document.getElementById('btnSplit').onclick = () => {
+  baseSplit();
+  state.clips.forEach(c => {
+    if (c.type === 'audio' && c.el && c.el.src) {
+      c.el = new Audio(c.el.src);
+    }
+  });
+};
+
