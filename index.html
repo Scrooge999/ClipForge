@@ -3,244 +3,670 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ClipForge — Бесплатный онлайн видеоредактор в браузере без водяных знаков</title>
-  <meta name="description" content="ClipForge — профессиональный онлайн видеоредактор уровня CapCut Pro прямо в браузере. Монтаж видео, ключевые кадры, цветокоррекция, многодорожечный таймлайн и экспорт без отправки файлов на сервер.">
-  <meta name="keywords" content="ClipForge, онлайн видеоредактор бесплатно, монтаж видео в браузере, аналог CapCut онлайн, обрезать видео онлайн, ключевые кадры видео, видеоредактор без регистрации">
+  <title>ClipForge — Онлайн видеоредактор в браузере без водяных знаков</title>
+  <meta name="description" content="ClipForge — бесплатный онлайн видеоредактор уровня CapCut Web в одном файле. Монтаж видео, нарезка, фильтры, титры и экспорт со звуком без отправки на сервер.">
   <meta name="robots" content="index, follow">
+  <style>
+    :root {
+      --bg-0: #0f0f12;
+      --bg-1: #18181c;
+      --bg-2: #25252b;
+      --bg-3: #303038;
+      --border: #2e2e36;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #00e5ff;
+      --accent-2: #8b5cf6;
+      --danger: #ff3b5c;
+      --clip-v: #2563eb;
+      --clip-t: #7c3aed;
+      --clip-a: #059669;
+    }
 
-  <!-- Open Graph -->
-  <meta property="og:type" content="website">
-  <meta property="og:site_name" content="ClipForge">
-  <meta property="og:title" content="ClipForge — Онлайн видеоредактор уровня CapCut Pro">
-  <meta property="og:description" content="Монтируйте видео прямо в браузере: ключевые кадры, цветокоррекция, аудиодорожки и экспорт без загрузки на сервер.">
-  <meta property="og:locale" content="ru_RU">
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg-0);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-size: 13px;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      user-select: none;
+    }
 
-  <link rel="stylesheet" href="style.css">
+    /* ВЕРХНЯЯ ПАНЕЛЬ */
+    .topbar {
+      height: 48px;
+      background: var(--bg-1);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      flex-shrink: 0;
+    }
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      font-size: 16px;
+      letter-spacing: 0.3px;
+    }
+    .logo-badge {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #09090b;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+    .top-center { color: var(--muted); font-size: 12px; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-2);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .btn:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), #00b8d4);
+      color: #09090b;
+      border: none;
+    }
+    .btn-primary:hover { filter: brightness(1.1); color: #09090b; }
+    .btn-danger:hover { border-color: var(--danger); color: var(--danger); }
+    .btn-sm { padding: 4px 9px; font-size: 11px; }
 
-  <!-- Микроразметка Schema.org -->
-  <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    "name": "ClipForge",
-    "operatingSystem": "Windows, macOS, Linux, ChromeOS",
-    "applicationCategory": "MultimediaApplication",
-    "browserRequirements": "Requires HTML5 Canvas and MediaRecorder API",
-    "offers": {
-      "@type": "Offer",
-      "price": "0",
-      "priceCurrency": "RUB"
-    },
-    "description": "ClipForge — бесплатный браузерный видеоредактор с многодорожечным таймлайном, ключевыми кадрами, цветокоррекцией и локальным рендерингом без серверов."
-  }
-  </script>
-</head>
-<body>
+    /* РАБОЧАЯ СЕТКА */
+    .workspace {
+      display: grid;
+      grid-template-columns: 310px 1fr 290px;
+      flex: 1;
+      min-height: 0;
+    }
 
-  <!-- ЭКРАН 1: РАБОЧАЯ ОБЛАСТЬ РЕДАКТОРА (100vh) -->
-  <div class="editor-app" id="editorApp">
-    <header class="topbar">
-      <div class="brand">
-        <i data-lucide="clapperboard"></i>
-        <span>Clip<b>Forge</b></span>
-        <span class="badge">PRO ENGINE</span>
-      </div>
+    /* 1. ЛЕВАЯ ПАНЕЛЬ: ВКЛАДКИ И МЕДИАТЕКА */
+    .left-zone {
+      background: var(--bg-1);
+      border-right: 1px solid var(--border);
+      display: flex;
+      min-height: 0;
+    }
+    .nav-rail {
+      width: 64px;
+      background: var(--bg-0);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding-top: 8px;
+      gap: 4px;
+    }
+    .nav-tab {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 10px 4px;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 10px;
+      font-weight: 600;
+      border-left: 2px solid transparent;
+    }
+    .nav-tab:hover { color: var(--text); }
+    .nav-tab.active {
+      color: var(--accent);
+      background: var(--bg-1);
+      border-left-color: var(--accent);
+    }
+    .nav-tab svg { width: 18px; height: 18px; }
 
-      <div class="top-actions">
-        <label class="btn btn-secondary" title="Добавить видео, фото или аудио">
-          <i data-lucide="folder-plus"></i> Импорт медиа
-          <input type="file" id="mediaInput" accept="video/*,image/*,audio/*" multiple hidden>
-        </label>
-        <button class="btn btn-secondary" id="addTextBtn" title="Добавить текстовый слой">
-          <i data-lucide="type"></i> + Текст
-        </button>
-        <button class="btn btn-secondary" id="resetDemoBtn" title="Восстановить демо-проект">
-          <i data-lucide="rotate-ccw"></i> Демо
-        </button>
-      </div>
+    .tab-content {
+      flex: 1;
+      padding: 12px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .tab-pane { display: none; flex-direction: column; gap: 10px; }
+    .tab-pane.active { display: flex; }
 
-      <div class="export-group">
-        <a href="#seo-guide" class="btn btn-ghost">О редакторе ↓</a>
-        <button class="btn btn-primary" id="exportBtn">
-          <i data-lucide="download"></i> Экспорт видео
-        </button>
-      </div>
-    </header>
+    .dropzone {
+      border: 1.5px dashed var(--border);
+      border-radius: 8px;
+      padding: 16px 10px;
+      text-align: center;
+      color: var(--muted);
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .dropzone:hover, .dropzone.drag {
+      border-color: var(--accent);
+      background: rgba(0, 229, 255, 0.06);
+      color: var(--text);
+    }
+    .media-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .media-card {
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+      cursor: grab;
+      position: relative;
+    }
+    .media-card:hover { border-color: var(--accent); }
+    .media-thumb {
+      width: 100%;
+      height: 62px;
+      object-fit: cover;
+      background: #000;
+      display: block;
+    }
+    .media-audio-thumb {
+      height: 62px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #064e3b, #065f46);
+      font-weight: 700;
+      font-size: 11px;
+    }
+    .media-meta {
+      padding: 5px 6px;
+      font-size: 11px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .media-add-btn {
+      position: absolute;
+      right: 4px;
+      top: 4px;
+      background: rgba(0, 0, 0, 0.75);
+      color: var(--accent);
+      border: 1px solid var(--accent);
+      border-radius: 4px;
+      width: 22px;
+      height: 22px;
+      font-weight: 800;
+      cursor: pointer;
+    }
 
-    <main class="workspace">
-      <!-- Левая панель: Медиапул -->
-      <aside class="panel media-panel">
-        <div class="panel-header">
-          <span><i data-lucide="layers"></i> Медиафайлы и слои</span>
-        </div>
-        <div class="media-list" id="mediaList"></div>
-        <div class="drop-hint" id="dropZone">
-          <i data-lucide="upload-cloud"></i>
-          <p>Перетащите видео, фото или MP3 сюда</p>
-        </div>
-      </aside>
+    .preset-card {
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      padding: 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .preset-card:hover { border-color: var(--accent); }
 
-      <!-- Центр: Плеер предпросмотра -->
-      <section class="panel preview-panel">
-        <div class="preview-toolbar">
-          <div class="aspect-group">
-            <label>Формат:</label>
-            <select id="aspectSelect">
-              <option value="16:9">16:9 (YouTube / ПК)</option>
-              <option value="9:16">9:16 (Shorts / Reels)</option>
-              <option value="1:1">1:1 (Квадрат)</option>
-            </select>
-          </div>
-          <div class="timecode" id="timecodeDisplay">00:00.00 / 00:10.00</div>
-          <div class="canvas-hint">Кликните по объекту на экране для перемещения</div>
-        </div>
+    /* 2. ЦЕНТР: ПЛЕЕР ПРЕДПРОСМОТРА */
+    .center-zone {
+      background: var(--bg-0);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .preview-top {
+      height: 36px;
+      background: var(--bg-1);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+    }
+    .preview-stage {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      padding: 16px;
+      position: relative;
+    }
+    #stageCanvas {
+      background: #000;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.75);
+      max-width: 100%;
+      max-height: 100%;
+      cursor: move;
+      transform-origin: center center;
+    }
+    .transport {
+      height: 44px;
+      background: var(--bg-1);
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+    }
+    .transport-controls { display: flex; align-items: center; gap: 10px; }
+    .play-circle {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #09090b;
+      border: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-weight: 900;
+    }
+    .timecode {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--accent);
+      font-weight: 700;
+    }
 
-        <div class="canvas-stage" id="canvasStage">
-          <canvas id="previewCanvas" width="1280" height="720"></canvas>
-        </div>
+    /* 3. ПРАВАЯ ПАНЕЛЬ: ИНСПЕКТОР */
+    .right-zone {
+      background: var(--bg-1);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .panel-title {
+      height: 36px;
+      padding: 0 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      font-weight: 700;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .inspector-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .insp-group {
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .insp-group h4 {
+      font-size: 11px;
+      text-transform: uppercase;
+      color: var(--muted);
+      letter-spacing: 0.5px;
+    }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    input[type="text"], input[type="number"], select {
+      background: var(--bg-0);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 5px 8px;
+      border-radius: 5px;
+      font-size: 12px;
+      width: 100%;
+    }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+    input[type="color"] { width: 100%; height: 28px; border: none; background: transparent; cursor: pointer; }
+    .speed-pills { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+    .pill {
+      background: var(--bg-0);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 4px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 11px;
+      text-align: center;
+    }
+    .pill.active, .pill:hover { border-color: var(--accent); color: var(--accent); }
 
-        <div class="transport-bar">
-          <button class="icon-btn" id="stepBackBtn" title="Назад на 1 кадр (←)">
-            <i data-lucide="skip-back"></i>
-          </button>
-          <button class="icon-btn play-btn" id="playPauseBtn" title="Воспроизвести / Пауза (Space)">
-            <i data-lucide="play" id="playIcon"></i>
-          </button>
-          <button class="icon-btn" id="stepFwdBtn" title="Вперёд на 1 кадр (→)">
-            <i data-lucide="skip-forward"></i>
-          </button>
-        </div>
-      </section>
+    /* 4. НИЖНЯЯ ПАНЕЛЬ: ТАЙМЛАЙН */
+    .timeline-zone {
+      height: 245px;
+      background: var(--bg-1);
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+    .tl-bar {
+      height: 38px;
+      padding: 0 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .tl-actions { display: flex; align-items: center; gap: 8px; }
+    .tl-viewport {
+      flex: 1;
+      overflow-x: auto;
+      overflow-y: hidden;
+      position: relative;
+background: var(--bg-0);
+}
+.ruler {
+height: 24px;
+background: var(--bg-1);
+border-bottom: 1px solid var(--border);
+position: relative;
+cursor: pointer;
+}
+.tick {
+position: absolute;
+top: 0;
+bottom: 0;
+border-left: 1px solid #3f3f46;
+font-size: 10px;
+color: var(--muted);
+padding: 3px 0 0 4px;
+}
+.track {
+display: flex;
+height: 56px;
+border-bottom: 1px solid var(--border);
+}
+.track-head {
+width: 115px;
+flex-shrink: 0;
+background: var(--bg-1);
+border-right: 1px solid var(--border);
+display: flex;
+align-items: center;
+padding: 0 10px;
+font-size: 11px;
+font-weight: 600;
+color: var(--muted);
+position: sticky;
+left: 0;
+z-index: 6;
+}
+.track-body { flex: 1; position: relative; }
+.clip {
+position: absolute;
+top: 7px;
+height: 42px;
+border-radius: 6px;
+padding: 0 10px;
+display: flex;
+align-items: center;
+font-size: 11px;
+font-weight: 600;
+color: #fff;
+cursor: grab;
+overflow: hidden;
+white-space: nowrap;
+text-overflow: ellipsis;
+border: 2px solid transparent;
+}
+.clip.video, .clip.image, .clip.demo { background: var(--clip-v); }
+.clip.text { background: var(--clip-t); }
+.clip.audio { background: var(--clip-a); }
+.clip.selected {
+border-color: var(--accent);
+box-shadow: 0 0 12px rgba(0, 229, 255, 0.45);
+}
+.handle-l, .handle-r {
+position: absolute;
+top: 0;
+bottom: 0;
+width: 7px;
+background: rgba(255, 255, 255, 0.35);
+cursor: ew-resize;
+}
+.handle-l { left: 0; }
+.handle-r { right: 0; }
+.playhead {
+position: absolute;
+top: 0;
+bottom: 0;
+width: 2px;
+background: var(--danger);
+z-index: 10;
+pointer-events: none;
+}
+.playhead-cap {
+width: 12px;
+height: 12px;
+background: var(--danger);
+transform: translateX(-5px);
+clip-path: polygon(0 0, 100% 0, 50% 100%);
+pointer-events: auto;
+cursor: ew-resize;
+}
+/* МОДАЛЬНОЕ ОКНО ЭКСПОРТА */
+.modal-bg {
+position: fixed;
+inset: 0;
+background: rgba(0, 0, 0, 0.8);
+display: flex;
+align-items: center;
+justify-content: center;
+z-index: 100;
+}
+.modal-bg.hidden { display: none; }
+.modal {
+background: var(--bg-1);
+border: 1px solid var(--border);
+border-radius: 12px;
+padding: 20px;
+width: 380px;
+display: flex;
+flex-direction: column;
+gap: 14px;
+}
+.progress-wrap {
+height: 10px;
+background: var(--bg-0);
+border-radius: 6px;
+overflow: hidden;
+}
+.progress-bar {
+height: 100%;
+width: 0%;
+background: linear-gradient(90deg, var(--accent), var(--accent-2));
+}
 
-      <!-- Правая панель: Детальный инспектор -->
-      <aside class="panel inspector-panel">
-        <div class="panel-header">
-          <span><i data-lucide="sliders"></i> Инспектор свойств</span>
-        </div>
 
-        <div class="inspector-content" id="inspectorContent">
-          <p class="empty-msg" id="noSelectionMsg">Выберите клип на таймлайне или на экране для настройки</p>
+ClipForge
+WEB STUDIO
 
-          <div id="clipControls" hidden>
-            <div class="control-section" id="textSection" hidden>
-              <h4>Текст и стиль</h4>
-              <div class="field">
-                <label>Содержание</label>
-                <input type="text" id="propText" placeholder="Введите текст...">
-              </div>
-              <div class="field-row">
-                <div class="field">
-                  <label>Цвет</label>
-                  <input type="color" id="propTextColor" value="#ffffff">
-                </div>
-                <div class="field">
-                  <label>Размер (px)</label>
-                  <input type="number" id="propFontSize" min="12" max="200" value="64">
-                </div>
-              </div>
-            </div>
+Локальный монтаж в браузере • Горячие клавиши: Пробел (Пауза), S (Разрезать), Delete (Удалить)
 
-            <div class="control-section">
-              <h4>Трансформация</h4>
-              <div class="field-row">
-                <div class="field">
-                  <label>Позиция X</label>
-                  <input type="number" id="propX" step="1">
-                </div>
-                <div class="field">
-                  <label>Позиция Y</label>
-                  <input type="number" id="propY" step="1">
-                </div>
-              </div>
-              <div class="field-row">
-                <div class="field">
-                  <label>Масштаб (%)</label>
-                  <input type="number" id="propScale" min="5" max="500" step="1">
-                </div>
-                <div class="field">
-                  <label>Поворот (°)</label>
-                  <input type="number" id="propRotation" min="-360" max="360" step="1">
-                </div>
-              </div>
-              <div class="field">
-                <label>Прозрачность: <span id="valOpacity">100%</span></label>
-                <input type="range" id="propOpacity" min="0" max="100" value="100">
-              </div>
-            </div>
+Экспорт видео
 
-            <div class="control-section">
-              <div class="section-title-row">
-                <h4>Ключевые кадры</h4>
-                <button class="btn btn-xs btn-accent" id="addKeyframeBtn" title="Поставить ключ в текущей точке">
-                  <i data-lucide="diamond"></i> + Ключ
-                </button>
-              </div>
-              <div class="field">
-                <label>Интерполяция (плавность)</label>
-                <select id="propEasing">
-                  <option value="linear">Линейная (Linear)</option>
-                  <option value="easeIn">Плавный старт (Ease-In)</option>
-                  <option value="easeOut">Плавное торможение (Ease-Out)</option>
-                  <option value="bezier">Кривая Безье (Ease-In-Out)</option>
-                </select>
-              </div>
-              <div class="keyframe-list" id="keyframeList"></div>
-            </div>
-
-            <div class="control-section">
-              <h4>Скорость воспроизведения</h4>
-              <div class="field-row">
-                <input type="range" id="propSpeed" min="0.1" max="10" step="0.1" value="1">
-                <input type="number" id="propSpeedNum" min="0.1" max="10" step="0.1" value="1" class="mini-num">
-              </div>
-            </div>
-
-            <div class="control-section">
-              <h4>Цветокоррекция</h4>
-              <div class="field">
-                <label>Яркость: <span id="valBrightness">100%</span></label>
-                <input type="range" id="propBrightness" min="0" max="200" value="100">
-              </div>
-              <div class="field">
-                <label>Контраст: <span id="valContrast">100%</span></label>
-                <input type="range" id="propContrast" min="0" max="200" value="100">
-              </div>
-              <div class="field">
-                <label>Насыщенность: <span id="valSaturation">100%</span></label>
-                <input type="range" id="propSaturation" min="0" max="200" value="100">
-              </div>
-              <div class="field">
-                <label>Температура: <span id="valTemp">0</span></label>
-                <input type="range" id="propTemp" min="-100" max="100" value="0">
-              </div>
-              <div class="field">
-                <label>Виньетка: <span id="valVignette">0%</span></label>
-                <input type="range" id="propVignette" min="0" max="100" value="0">
-              </div>
-            </div>
-          </div>
-        </div>
-      </aside>
-    </main>
-
-    <!-- Нижняя панель: Многодорожечный таймлайн -->
-    <section class="timeline-panel">
-      <div class="timeline-toolbar">
-        <div class="tl-tools-left">
-          <button class="btn btn-secondary btn-sm" id="splitBtn" title="Разрезать выбранный клип (Ctrl+B)">
-            <i data-lucide="scissors"></i> Разрезать (Ctrl+B)
-Удалить
+Медиа
 
 
- Магнит: ВКЛ
+
+Текст
+
+
+
+Фильтры
+
+
+
+Аудио
+
+
+
+Настройки
+
++ Загрузить видео / фото / аудио
+
+Нажмите или перетащите файлы сюда (MP4, WebM, PNG, JPG, MP3)
+
+
+
++ Добавить заголовок
++ Добавить субтитры снизу
++ Неоновый акцент
+Совет: после добавления перетаскивайте текст мышкой прямо в окне предпросмотра.
+Применить быстрый пресет к выбранному видеоклипу:
+Оригинал (Сброс)100%
+КиноконтрастHDR
+Чёрно-белое киноB&W
+Винтаж / СепияRetro
+Сочные краски+45%
+Мягкое размытие фонаBlur
++ Загрузить музыку (MP3 / WAV)
++ Добавить синтезаторный бит (Демо)
+Звук со всех дорожек микшируется через Web Audio API и попадает в финальный экспорт.
+Соотношение сторон проекта
+
+16:9 (YouTube / Горизонтальное)
+9:16 (Shorts / Reels / TikTok)
+1:1 (Квадрат)
+
+
+Восстановить демо-сцену
+
+
+Предпросмотр Canvas (60 FPS)
+
+Масштаб окна:
+
+100%
+
+00:00.00 / 00:10.00
+
+|<
+▶
+>|
+
+1280×720
+
+Инспектор свойств
+
+
+Выберите клип на таймлайне или текст на экране
+Настройки текста
+
+Текст
 
 
 
 
+Шрифт
+
+Sans-Serif
+Serif
+Monospace
+Impact
 
 
 
-T1 Текст / Оверлей
+Размер (px)
+
+
+
+
+Цвет текста
+
+
+Позиция и масштаб
+
+
+Позиция X
+
+
+
+Позиция Y
+
+
+
+
+Масштаб100%
+
+
+Скорость и звук
+
+Скорость воспроизведения
+
+0.5x
+1x
+1.5x
+2x
+
+
+
+Громкость100%
+
+
+Цветокоррекция и эффекты
+
+Яркость100%
+
+
+
+Контраст100%
+
+
+
+Насыщенность100%
+
+
+
+Размытие (Blur)0px
+
+
+
+Ч/Б (Grayscale)0%
+
+
+
+Сепия (Sepia)0%
+
+
+
+
+
+
+✂ Разделить (S)
+🗑 Удалить
+
+
+Zoom:
+
+
+T1 Текст
 
 
 
@@ -254,38 +680,894 @@ A1 Аудио
 
 
 
+Экспорт готового видео
 
 
-Рендеринг и экспорт видео
-Идёт запись кадров в реальном времени...
+Разрешение
+
+720p (HD)
+1080p (Full HD)
+
+
+
+Частота кадров
+
+30 FPS
+60 FPS
+
+
+
+
+
+Идёт рендеринг потока...
+0%
+
+
+
+
 Отмена
+Начать рендер
 
-ClipForge — бесплатный онлайн видеоредактор в браузере
-Полноценный монтаж видео без установки программ, регистрации и водяных знаков. Все файлы обрабатываются локально на вашем устройстве с использованием HTML5 Canvas и Web Audio API.
-100% конфиденциальность и скорость
-В отличие от облачных сервисов, ClipForge не загружает ваши исходники на чужие серверы. Монтаж, цветокоррекция и рендеринг происходят мгновенно в оперативной памяти браузера.
-Анимация по ключевым кадрам
-Настраивайте плавное движение, масштабирование, поворот и прозрачность любого слоя. Выбирайте кривые интерполяции: линейную, Ease-In, Ease-Out или Безье.
-Профессиональный цветокор
-Точная регулировка яркости, контраста, насыщенности, цветовой температуры и виньетки в реальном времени с предпросмотром 60 FPS.
-Многодорожечный таймлайн
-Совмещайте видео, картинки, анимированные титры и звуковые дорожки. Используйте горячие клавиши (Ctrl+B для нарезки) и магнитную привязку фрагментов.
-Частые вопросы (FAQ)
 
-Нужно ли платить или регистрироваться для экспорта видео?
-Нет. ClipForge полностью бесплатен, не требует создания аккаунта и не накладывает водяные знаки на готовый ролик.
-В каком формате сохраняется готовое видео?
-Экспорт выполняется через встроенный браузерный движок MediaRecorder API в высоком качестве (формат WebM / VP9 или MP4 в зависимости от вашего браузера).
-Какие форматы файлов можно загружать?
-Поддерживаются все популярные форматы видео (MP4, WebM, MOV), изображений (JPG, PNG, WebP) и аудио (MP3, WAV, OGG), которые воспроизводит ваш браузер.
-Чем ClipForge удобнее обычных онлайн-редакторов?
-Вам не нужно ждать 15 минут, пока тяжёлый файл загрузится на сервер и скачается обратно. Вы открываете вкладку, перетаскиваете файлы и сразу монтируете.
-© 2026 ClipForge — Открытый браузерный видеоредактор. Работает локально на стороне клиента.
-Вернуться к монтажу ↑
-
-const lucideScript = document.createElement("script");
-lucideScript.src = "https://" + "unpkg.com";
-lucideScript.onload = () => {
-if (window.lucide) window.lucide.createIcons();
+(() => {
+const canvas = document.getElementById("stageCanvas");
+const ctx = canvas.getContext("2d");
+const HEAD_W = 115;
+// Состояние приложения
+const state = {
+library: new Array(),
+clips: new Array(),
+selectedId: null,
+currentTime: 0,
+duration: 10,
+isPlaying: false,
+pxPerSec: 75,
+aspect: "16:9",
+lastTs: 0,
+isExporting: false,
+recorder: null
 };
-document.head.appendChild(lucideScript);
+// Аудиодвижок для микширования при воспроизведении и экспорте
+let audioCtx = null;
+let audioDest = null;
+function ensureAudioGraph() {
+if (!audioCtx) {
+const AC = window.AudioContext || window.webkitAudioContext;
+audioCtx = new AC();
+audioDest = audioCtx.createMediaStreamDestination();
+}
+if (audioCtx.state === "suspended") audioCtx.resume();
+}
+function attachMediaAudio(clip) {
+if (!clip.el || clip.audioConnected) return;
+try {
+ensureAudioGraph();
+const src = audioCtx.createMediaElementSource(clip.el);
+const gain = audioCtx.createGain();
+src.connect(gain);
+gain.connect(audioCtx.destination);
+gain.connect(audioDest);
+clip.gainNode = gain;
+clip.audioConnected = true;
+} catch (err) {
+// Игнорируем повторное подключение
+}
+}
+// 1. ПЕРЕКЛЮЧЕНИЕ ВКЛАДОК СЛЕВА
+document.querySelectorAll(".nav-tab").forEach((tab) => {
+tab.addEventListener("click", () => {
+document.querySelectorAll(".nav-tab").forEach((t) => t.classList.remove("active"));
+document.querySelectorAll(".tab-pane").forEach((p) => p.classList.remove("active"));
+tab.classList.add("active");
+document.getElementById("pane-" + tab.dataset.tab).classList.add("active");
+});
+});
+// 2. ИМПОРТ МЕДИА И DRAG-AND-DROP
+const dropZone = document.getElementById("dropZone");
+const fileInput = document.getElementById("fileInput");
+dropZone.addEventListener("click", () => fileInput.click());
+document.getElementById("importAudioBtn").addEventListener("click", () => fileInput.click());
+fileInput.addEventListener("change", (e) => importFiles(e.target.files));
+dropZone.addEventListener("dragover", (e) => { e.preventDefault(); dropZone.classList.add("drag"); });
+dropZone.addEventListener("dragleave", () => dropZone.classList.remove("drag"));
+dropZone.addEventListener("drop", (e) => {
+e.preventDefault();
+dropZone.classList.remove("drag");
+importFiles(e.dataTransfer.files);
+});
+function importFiles(fileList) {
+Array.from(fileList).forEach((file) => {
+const url = URL.createObjectURL(file);
+const itemId = "lib-" + Date.now() + "-" + Math.floor(Math.random() * 999);
+if (file.type.startsWith("video/")) {
+const v = document.createElement("video");
+v.src = url;
+v.preload = "auto";
+v.playsInline = true;
+v.onloadedmetadata = () => {
+// Генерируем превью-кадр
+v.currentTime = Math.min(0.5, v.duration / 2);
+};
+v.onseeked = () => {
+if (state.library.some((x) => x.id === itemId)) return;
+const thumbCanvas = document.createElement("canvas");
+thumbCanvas.width = 160;
+thumbCanvas.height = 90;
+thumbCanvas.getContext("2d").drawImage(v, 0, 0, 160, 90);
+const item = {
+id: itemId,
+name: file.name,
+type: "video",
+url,
+duration: v.duration || 5,
+thumb: thumbCanvas.toDataURL("image/jpeg", 0.7)
+};
+state.library.push(item);
+renderLibrary();
+addClipFromLib(item);
+};
+} else if (file.type.startsWith("image/")) {
+const img = new Image();
+img.src = url;
+img.onload = () => {
+const item = {
+id: itemId,
+name: file.name,
+type: "image",
+url,
+duration: 5,
+thumb: url
+};
+state.library.push(item);
+renderLibrary();
+addClipFromLib(item);
+};
+} else if (file.type.startsWith("audio/")) {
+const au = new Audio(url);
+au.onloadedmetadata = () => {
+const item = {
+id: itemId,
+name: file.name,
+type: "audio",
+url,
+duration: au.duration || 10
+};
+state.library.push(item);
+renderLibrary();
+addClipFromLib(item);
+};
+}
+});
+}
+function renderLibrary() {
+const grid = document.getElementById("mediaLibrary");
+grid.innerHTML = "";
+state.library.forEach((item) => {
+const card = document.createElement("div");
+card.className = "media-card";
+card.draggable = true;
+card.innerHTML = item.type === "audio"
+? <div class="media-audio-thumb">🎵 AUDIO</div><div class="media-meta">${item.name}</div><button class="media-add-btn" title="На таймлайн">+</button>
+: <img class="media-thumb" src="${item.thumb}" alt=""><div class="media-meta">${item.name}</div><button class="media-add-btn" title="На таймлайн">+</button>;
+card.querySelector(".media-add-btn").onclick = (e) => {
+e.stopPropagation();
+addClipFromLib(item);
+};
+card.addEventListener("dragstart", (e) => {
+e.dataTransfer.setData("text/plain", item.id);
+});
+grid.appendChild(card);
+});
+}
+// Перетаскивание из медиатеки на дорожки таймлайна
+document.getElementById("tlViewport").addEventListener("dragover", (e) => e.preventDefault());
+document.getElementById("tlViewport").addEventListener("drop", (e) => {
+const libId = e.dataTransfer.getData("text/plain");
+const item = state.library.find((x) => x.id === libId);
+if (!item) return;
+e.preventDefault();
+const rect = document.getElementById("tlViewport").getBoundingClientRect();
+const dropSec = Math.max(0, (e.clientX - rect.left + document.getElementById("tlViewport").scrollLeft - HEAD_W) / state.pxPerSec);
+addClipFromLib(item, dropSec);
+});
+function addClipFromLib(item, startAt = null) {
+const track = item.type === "audio" ? 0 : 1;
+const start = startAt !== null ? Number(startAt.toFixed(2)) : findTrackEnd(track);
+let el = null;
+if (item.type === "video") {
+el = document.createElement("video");
+el.src = item.url;
+el.preload = "auto";
+el.playsInline = true;
+} else if (item.type === "image") {
+el = new Image();
+el.src = item.url;
+} else if (item.type === "audio") {
+el = new Audio(item.url);
+el.preload = "auto";
+}
+const clip = createClipObject({
+name: item.name,
+type: item.type,
+url: item.url,
+el,
+track,
+start,
+sourceOffset: 0,
+duration: Math.min(item.duration, 120),
+maxSourceDuration: item.duration
+});
+state.clips.push(clip);
+state.selectedId = clip.id;
+recalcDuration();
+syncAll();
+}
+function findTrackEnd(track) {
+let max = 0;
+state.clips.filter((c) => c.track === track).forEach((c) => {
+if (c.start + c.duration > max) max = c.start + c.duration;
+});
+return Number(max.toFixed(2));
+}
+function createClipObject(overrides) {
+return {
+id: "c-" + Date.now() + "-" + Math.floor(Math.random() * 9999),
+name: "Клип",
+type: "video",
+track: 1,
+start: 0,
+sourceOffset: 0,
+duration: 5,
+maxSourceDuration: 60,
+x: canvas.width / 2,
+y: canvas.height / 2,
+scale: 100,
+speed: 1,
+volume: 100,
+brightness: 100,
+contrast: 100,
+saturation: 100,
+blur: 0,
+grayscale: 0,
+sepia: 0,
+text: "Заголовок ClipForge",
+font: "Inter, sans-serif",
+fontSize: 64,
+color: "#ffffff",
+...overrides
+};
+}
+// 3. ТЕКСТ, ФИЛЬТРЫ И СИНТЕЗАТОРНЫЙ БИТ
+document.getElementById("addTitleBtn").onclick = () => addTextClip("ЗАГОЛОВОК ВИДЕО", canvas.height / 2, "#ffffff", 68);
+document.getElementById("addSubtitleBtn").onclick = () => addTextClip("Субтитры внизу экрана", canvas.height - 95, "#facc15", 42);
+document.getElementById("addNeonTextBtn").onclick = () => addTextClip("CLIPFORGE PRO", canvas.height / 2, "#00e5ff", 76);
+function addTextClip(text, y, color, fontSize) {
+const clip = createClipObject({
+name: text,
+type: "text",
+track: 2,
+start: Number(state.currentTime.toFixed(2)),
+duration: 4,
+x: canvas.width / 2,
+y,
+color,
+fontSize,
+text
+});
+state.clips.push(clip);
+state.selectedId = clip.id;
+recalcDuration();
+syncAll();
+}
+document.querySelectorAll(".preset-card").forEach((card) => {
+card.addEventListener("click", () => {
+const clip = getSelectedClip();
+if (!clip) return;
+const p = card.dataset.preset;
+clip.brightness = 100; clip.contrast = 100; clip.saturation = 100;
+clip.blur = 0; clip.grayscale = 0; clip.sepia = 0;
+if (p === "cinema") { clip.contrast = 128; clip.saturation = 115; clip.brightness = 95; }
+if (p === "bw") { clip.grayscale = 100; clip.contrast = 120; }
+if (p === "sepia") { clip.sepia = 85; clip.contrast = 110; }
+if (p === "vivid") { clip.saturation = 145; clip.contrast = 112; }
+if (p === "blur") { clip.blur = 8; }
+updateInspector();
+renderFrame();
+});
+});
+// Генерация WAV-файла синтезаторного бита в памяти (работает без интернета)
+document.getElementById("genBeatBtn").onclick = () => {
+const sampleRate = 22050;
+const seconds = 6;
+const numSamples = sampleRate * seconds;
+const buffer = new ArrayBuffer(44 + numSamples * 2);
+const view = new DataView(buffer);
+const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+writeStr(0, "RIFF");
+view.setUint32(4, 36 + numSamples * 2, true);
+writeStr(8, "WAVE");
+writeStr(12, "fmt ");
+view.setUint32(16, 16, true);
+view.setUint16(20, 1, true);
+view.setUint16(22, 1, true);
+view.setUint32(24, sampleRate, true);
+view.setUint32(28, sampleRate * 2, true);
+view.setUint16(32, 2, true);
+view.setUint16(34, 16, true);
+writeStr(36, "data");
+view.setUint32(40, numSamples * 2, true);
+for (let i = 0; i < numSamples; i++) {
+const t = i / sampleRate;
+const beat = (t * 2) % 1;
+const kick = Math.sin(2 * Math.PI * (110 * Math.exp(-beat * 14)) * t) * Math.exp(-beat * 6);
+const synth = Math.sin(2 * Math.PI * 220 * t) * 0.15;
+const sample = Math.max(-1, Math.min(1, kick * 0.6 + synth));
+view.setInt16(44 + i * 2, sample * 32767, true);
+}
+const blob = new Blob([buffer], { type: "audio/wav" });
+const url = URL.createObjectURL(blob);
+const item = { id: "lib-beat-" + Date.now(), name: "Synth Beat 120BPM.wav", type: "audio", url, duration: seconds };
+state.library.push(item);
+renderLibrary();
+addClipFromLib(item);
+};
+// 4. ДЕМО-СЦЕНА ПРИ ЗАПУСКЕ
+function loadDemoScene() {
+state.clips = [
+createClipObject({
+id: "demo-bg",
+name: "Демо-фон (Градиент)",
+type: "demo",
+track: 1,
+start: 0,
+duration: 8
+}),
+createClipObject({
+id: "demo-txt",
+name: "ClipForge Studio",
+type: "text",
+track: 2,
+start: 0.4,
+duration: 6.5,
+text: "CLIPFORGE — МОНТАЖ В БРАУЗЕРЕ",
+color: "#00e5ff",
+fontSize: 60,
+x: 640,
+y: 360
+})
+];
+state.selectedId = "demo-txt";
+state.currentTime = 1;
+recalcDuration();
+syncAll();
+}
+document.getElementById("resetDemoBtn").onclick = loadDemoScene;
+// 5. ФОРМАТ КАДРА И МАСШТАБ ОКНА ПРЕВЬЮ
+document.getElementById("aspectSelect").addEventListener("change", (e) => {
+state.aspect = e.target.value;
+applyCanvasResolution(1);
+renderFrame();
+});
+function applyCanvasResolution(mult) {
+if (state.aspect === "16:9") {
+canvas.width = 1280 * mult;
+canvas.height = 720 * mult;
+} else if (state.aspect === "9:16") {
+canvas.width = 720 * mult;
+canvas.height = 1280 * mult;
+} else {
+canvas.width = 1080 * mult;
+canvas.height = 1080 * mult;
+}
+document.getElementById("resLabel").textContent = ${canvas.width}×${canvas.height};
+}
+document.getElementById("previewScaleRange").addEventListener("input", (e) => {
+const v = e.target.value;
+document.getElementById("previewScaleVal").textContent = v + "%";
+canvas.style.transform = scale(${v / 100});
+});
+// 6. РЕНДЕРИНГ КАДРА НА CANVAS + СИНХРОНИЗАЦИЯ ВИДЕО И ЗВУКА
+function renderFrame() {
+ctx.save();
+ctx.fillStyle = "#000000";
+ctx.fillRect(0, 0, canvas.width, canvas.height);
+const activeClips = state.clips
+.filter((c) => state.currentTime >= c.start && state.currentTime < c.start + c.duration)
+.sort((a, b) => a.track - b.track);
+activeClips.forEach((clip) => {
+const mediaTime = clip.sourceOffset + (state.currentTime - clip.start) * clip.speed;
+// Управление аудио и видео потоками без провалов при склейке
+if ((clip.type === "video" || clip.type === "audio") && clip.el) {
+attachMediaAudio(clip);
+if (clip.gainNode) {
+clip.gainNode.gain.value = clip.volume / 100;
+} else {
+clip.el.volume = Math.min(1, clip.volume / 100);
+}
+clip.el.playbackRate = clip.speed;
+const safeTarget = Math.min(mediaTime, Math.max(0, (clip.el.duration || 999) - 0.04));
+if (state.isPlaying) {
+if (clip.el.paused) {
+clip.el.currentTime = safeTarget;
+clip.el.play().catch(() => {});
+} else if (Math.abs(clip.el.currentTime - safeTarget) > 0.25) {
+clip.el.currentTime = safeTarget;
+}
+} else {
+if (!clip.el.paused) clip.el.pause();
+if (Math.abs(clip.el.currentTime - safeTarget) > 0.05 && clip.el.readyState >= 1) {
+clip.el.currentTime = safeTarget;
+}
+}
+}
+if (clip.type === "audio") return;
+ctx.save();
+ctx.filter = brightness(${clip.brightness}%) contrast(${clip.contrast}%) saturate(${clip.saturation}%) blur(${clip.blur}px) grayscale(${clip.grayscale}%) sepia(${clip.sepia}%);
+const scaleRatio = canvas.width / (state.aspect === "16:9" ? 1280 : state.aspect === "9:16" ? 720 : 1080);
+ctx.translate(clip.x * scaleRatio, clip.y * scaleRatio);
+const s = (clip.scale / 100) * scaleRatio;
+ctx.scale(s, s);
+if (clip.type === "demo") {
+const w = canvas.width / scaleRatio;
+const h = canvas.height / scaleRatio;
+const g = ctx.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2);
+g.addColorStop(0, "#0f172a");
+g.addColorStop(0.5, "#1e1b4b");
+g.addColorStop(1, "#090d16");
+ctx.fillStyle = g;
+ctx.fillRect(-w / 2, -h / 2, w, h);
+// Анимированные волны
+ctx.strokeStyle = "rgba(0, 229, 255, 0.22)";
+ctx.lineWidth = 3;
+ctx.beginPath();
+for (let x = -w / 2; x <= w / 2; x += 20) {
+const y = Math.sin(x * 0.01 + state.currentTime * 3) * 60;
+if (x === -w / 2) ctx.moveTo(x, y);
+else ctx.lineTo(x, y);
+}
+ctx.stroke();
+} else if (clip.type === "video" && clip.el && clip.el.readyState >= 2) {
+const baseW = canvas.width / scaleRatio;
+const baseH = canvas.height / scaleRatio;
+const fit = Math.min(baseW / clip.el.videoWidth, baseH / clip.el.videoHeight);
+const dw = clip.el.videoWidth * fit;
+const dh = clip.el.videoHeight * fit;
+ctx.drawImage(clip.el, -dw / 2, -dh / 2, dw, dh);
+} else if (clip.type === "image" && clip.el && clip.el.complete) {
+const baseW = canvas.width / scaleRatio;
+const baseH = canvas.height / scaleRatio;
+const fit = Math.min(baseW / clip.el.width, baseH / clip.el.height);
+const dw = clip.el.width * fit;
+const dh = clip.el.height * fit;
+ctx.drawImage(clip.el, -dw / 2, -dh / 2, dw, dh);
+} else if (clip.type === "text") {
+ctx.font = 800 ${clip.fontSize}px ${clip.font};
+ctx.fillStyle = clip.color;
+ctx.textAlign = "center";
+ctx.textBaseline = "middle";
+ctx.shadowColor = "rgba(0, 0, 0, 0.85)";
+ctx.shadowBlur = 12;
+ctx.fillText(clip.text, 0, 0);
+}
+if (clip.id === state.selectedId && !state.isExporting) {
+ctx.filter = "none";
+ctx.strokeStyle = "#00e5ff";
+ctx.lineWidth = 2;
+ctx.strokeRect(-220, -55, 440, 110);
+}
+ctx.restore();
+});
+// Ставим на паузу медиафайлы вне текущего времени
+state.clips.forEach((c) => {
+if ((c.type === "video" || c.type === "audio") && c.el) {
+if (state.currentTime < c.start || state.currentTime >= c.start + c.duration) {
+if (!c.el.paused) c.el.pause();
+}
+}
+});
+ctx.restore();
+updateTimecode();
+updatePlayhead();
+}
+// Перетаскивание слоёв/текста мышкой прямо на Canvas
+let draggingCanvas = false;
+let dragStart = { x: 0, y: 0 };
+canvas.addEventListener("mousedown", (e) => {
+const rect = canvas.getBoundingClientRect();
+const baseW = state.aspect === "16:9" ? 1280 : state.aspect === "9:16" ? 720 : 1080;
+const baseH = state.aspect === "16:9" ? 720 : state.aspect === "9:16" ? 1280 : 1080;
+const mx = ((e.clientX - rect.left) / rect.width) * baseW;
+const my = ((e.clientY - rect.top) / rect.height) * baseH;
+const hit = state.clips
+.filter((c) => c.type !== "audio" && state.currentTime >= c.start && state.currentTime < c.start + c.duration)
+.sort((a, b) => b.track - a.track)
+.find((c) => Math.abs(mx - c.x) < 260 && Math.abs(my - c.y) < 120);
+if (hit) {
+state.selectedId = hit.id;
+draggingCanvas = true;
+dragStart = { x: mx - hit.x, y: my - hit.y };
+syncAll();
+}
+});
+window.addEventListener("mousemove", (e) => {
+if (!draggingCanvas) return;
+const clip = getSelectedClip();
+if (!clip) return;
+const rect = canvas.getBoundingClientRect();
+const baseW = state.aspect === "16:9" ? 1280 : state.aspect === "9:16" ? 720 : 1080;
+const baseH = state.aspect === "16:9" ? 720 : state.aspect === "9:16" ? 1280 : 1080;
+clip.x = Math.round(((e.clientX - rect.left) / rect.width) * baseW - dragStart.x);
+clip.y = Math.round(((e.clientY - rect.top) / rect.height) * baseH - dragStart.y);
+updateInspector();
+renderFrame();
+});
+window.addEventListener("mouseup", () => { draggingCanvas = false; });
+// 7. ИНСПЕКТОР СВОЙСТВ
+function getSelectedClip() {
+return state.clips.find((c) => c.id === state.selectedId) || null;
+}
+function updateInspector() {
+const clip = getSelectedClip();
+const empty = document.getElementById("inspEmpty");
+const box = document.getElementById("inspControls");
+if (!clip) {
+empty.style.display = "block";
+box.style.display = "none";
+return;
+}
+empty.style.display = "none";
+box.style.display = "flex";
+const isText = clip.type === "text";
+const isAudio = clip.type === "audio";
+document.getElementById("grpText").style.display = isText ? "flex" : "none";
+document.getElementById("grpTransform").style.display = isAudio ? "none" : "flex";
+document.getElementById("grpColor").style.display = isAudio ? "none" : "flex";
+if (isText) {
+document.getElementById("inText").value = clip.text;
+document.getElementById("inFont").value = clip.font;
+document.getElementById("inFontSize").value = clip.fontSize;
+document.getElementById("inColor").value = clip.color;
+}
+document.getElementById("inX").value = clip.x;
+document.getElementById("inY").value = clip.y;
+document.getElementById("inScale").value = clip.scale;
+document.getElementById("lblScale").textContent = clip.scale + "%";
+document.querySelectorAll("#speedPills .pill").forEach((p) => {
+p.classList.toggle("active", parseFloat(p.dataset.spd) === clip.speed);
+});
+document.getElementById("inVol").value = clip.volume;
+document.getElementById("lblVol").textContent = clip.volume + "%";
+document.getElementById("inBright").value = clip.brightness;
+document.getElementById("lblBright").textContent = clip.brightness + "%";
+document.getElementById("inContrast").value = clip.contrast;
+document.getElementById("lblContrast").textContent = clip.contrast + "%";
+document.getElementById("inSat").value = clip.saturation;
+document.getElementById("lblSat").textContent = clip.saturation + "%";
+document.getElementById("inBlur").value = clip.blur;
+document.getElementById("lblBlur").textContent = clip.blur + "px";
+document.getElementById("inGray").value = clip.grayscale;
+document.getElementById("lblGray").textContent = clip.grayscale + "%";
+document.getElementById("inSepia").value = clip.sepia;
+document.getElementById("lblSepia").textContent = clip.sepia + "%";
+}
+function bindField(id, prop, parseFn = (v) => v) {
+document.getElementById(id).addEventListener("input", (e) => {
+const clip = getSelectedClip();
+if (!clip) return;
+clip[prop] = parseFn(e.target.value);
+if (prop === "text") clip.name = clip.text || "Текст";
+updateInspector();
+renderTimeline();
+renderFrame();
+});
+}
+bindField("inText", "text");
+bindField("inFont", "font");
+bindField("inFontSize", "fontSize", Number);
+bindField("inColor", "color");
+bindField("inX", "x", Number);
+bindField("inY", "y", Number);
+bindField("inScale", "scale", Number);
+bindField("inVol", "volume", Number);
+bindField("inBright", "brightness", Number);
+bindField("inContrast", "contrast", Number);
+bindField("inSat", "saturation", Number);
+bindField("inBlur", "blur", Number);
+bindField("inGray", "grayscale", Number);
+bindField("inSepia", "sepia", Number);
+document.querySelectorAll("#speedPills .pill").forEach((pill) => {
+pill.addEventListener("click", () => {
+const clip = getSelectedClip();
+if (!clip) return;
+const oldSpeed = clip.speed;
+const newSpeed = parseFloat(pill.dataset.spd);
+clip.duration = Number(((clip.duration * oldSpeed) / newSpeed).toFixed(2));
+clip.speed = newSpeed;
+recalcDuration();
+syncAll();
+});
+});
+// 8. ТАЙМЛАЙН: ПЕРЕМЕЩЕНИЕ, TRIM ЗА ОБА КРАЯ И РАЗРЕЗКА
+function recalcDuration() {
+let max = 10;
+state.clips.forEach((c) => {
+if (c.start + c.duration > max) max = Math.ceil(c.start + c.duration + 2);
+});
+state.duration = max;
+}
+function renderTimeline() {
+const ruler = document.getElementById("ruler");
+const totalW = Math.max(1400, state.duration * state.pxPerSec + 250);
+ruler.style.width = totalW + "px";
+document.querySelectorAll(".track").forEach((t) => { t.style.width = totalW + "px"; });
+ruler.innerHTML = "";
+for (let s = 0; s <= state.duration; s++) {
+const tick = document.createElement("div");
+tick.className = "tick";
+tick.style.left = HEAD_W + s * state.pxPerSec + "px";
+tick.textContent = s + "s";
+ruler.appendChild(tick);
+}
+const lanes =;
+lanes.forEach((id) => { document.getElementById("track-" + id).innerHTML = ""; });
+state.clips.forEach((clip) => {
+const lane = document.getElementById("track-" + clip.track);
+if (!lane) return;
+const el = document.createElement("div");
+el.className = clip ${clip.type} ${clip.id === state.selectedId ? "selected" : ""};
+el.style.left = clip.start * state.pxPerSec + "px";
+el.style.width = Math.max(20, clip.duration * state.pxPerSec) + "px";
+el.textContent = clip.name;
+const hL = document.createElement("div");
+hL.className = "handle-l";
+const hR = document.createElement("div");
+hR.className = "handle-r";
+el.appendChild(hL);
+el.appendChild(hR);
+el.addEventListener("mousedown", (e) => {
+e.stopPropagation();
+state.selectedId = clip.id;
+syncAll();
+const startX = e.clientX;
+const origStart = clip.start;
+const origDur = clip.duration;
+const origOffset = clip.sourceOffset;
+const mode = e.target === hL ? "trimL" : e.target === hR ? "trimR" : "move";
+const onMove = (ev) => {
+const dt = (ev.clientX - startX) / state.pxPerSec;
+if (mode === "move") {
+clip.start = Math.max(0, Number((origStart + dt).toFixed(2)));
+} else if (mode === "trimR") {
+const maxAvail = (clip.maxSourceDuration - clip.sourceOffset) / clip.speed;
+clip.duration = Math.max(0.25, Math.min(maxAvail, Number((origDur + dt).toFixed(2))));
+} else if (mode === "trimL") {
+const maxDelta = origDur - 0.25;
+const minDelta = Math.max(-origStart, -origOffset / clip.speed);
+const clampedDt = Math.max(minDelta, Math.min(maxDelta, dt));
+clip.start = Number((origStart + clampedDt).toFixed(2));
+clip.duration = Number((origDur - clampedDt).toFixed(2));
+clip.sourceOffset = Number((origOffset + clampedDt * clip.speed).toFixed(2));
+}
+recalcDuration();
+renderTimeline();
+renderFrame();
+};
+const onUp = () => {
+window.removeEventListener("mousemove", onMove);
+window.removeEventListener("mouseup", onUp);
+};
+window.addEventListener("mousemove", onMove);
+window.addEventListener("mouseup", onUp);
+});
+lane.appendChild(el);
+});
+updatePlayhead();
+}
+// Перетаскивание и клик по линейке времени (Playhead)
+const rulerEl = document.getElementById("ruler");
+function seekFromMouse(clientX) {
+const vp = document.getElementById("tlViewport");
+const rect = vp.getBoundingClientRect();
+const x = clientX - rect.left + vp.scrollLeft - HEAD_W;
+state.currentTime = Math.max(0, Math.min(state.duration, x / state.pxPerSec));
+renderFrame();
+}
+rulerEl.addEventListener("mousedown", (e) => {
+seekFromMouse(e.clientX);
+const onMove = (ev) => seekFromMouse(ev.clientX);
+const onUp = () => {
+window.removeEventListener("mousemove", onMove);
+window.removeEventListener("mouseup", onUp);
+};
+window.addEventListener("mousemove", onMove);
+window.addEventListener("mouseup", onUp);
+});
+document.getElementById("playheadCap").addEventListener("mousedown", (e) => {
+e.stopPropagation();
+const onMove = (ev) => seekFromMouse(ev.clientX);
+const onUp = () => {
+window.removeEventListener("mousemove", onMove);
+window.removeEventListener("mouseup", onUp);
+};
+window.addEventListener("mousemove", onMove);
+window.addEventListener("mouseup", onUp);
+});
+function updatePlayhead() {
+document.getElementById("playhead").style.left = HEAD_W + state.currentTime * state.pxPerSec + "px";
+}
+function updateTimecode() {
+const fmt = (sec) => {
+const m = String(Math.floor(sec / 60)).padStart(2, "0");
+const s = String(Math.floor(sec % 60)).padStart(2, "0");
+const cs = String(Math.floor((sec % 1) * 100)).padStart(2, "0");
+return ${m}:${s}.${cs};
+};
+document.getElementById("timecodeText").textContent = ${fmt(state.currentTime)} / ${fmt(state.duration)};
+}
+// РАЗРЕЗКА (SPLIT) БЕЗ ЧЕРНЫХ ЭКРАНОВ
+function splitSelected() {
+const clip = getSelectedClip();
+if (!clip) return;
+const cut = state.currentTime;
+if (cut <= clip.start + 0.08 || cut >= clip.start + clip.duration - 0.08) return;
+const leftDur = Number((cut - clip.start).toFixed(3));
+const rightDur = Number((clip.duration - leftDur).toFixed(3));
+const newOffset = Number((clip.sourceOffset + leftDur * clip.speed).toFixed(3));
+clip.duration = leftDur;
+// Создаём отдельный HTML-элемент для правой части, чтобы не было конфликта буфера при склейке
+let rightEl = null;
+if (clip.type === "video") {
+rightEl = document.createElement("video");
+rightEl.src = clip.url;
+rightEl.preload = "auto";
+rightEl.playsInline = true;
+} else if (clip.type === "image") {
+rightEl = clip.el;
+} else if (clip.type === "audio") {
+rightEl = new Audio(clip.url);
+rightEl.preload = "auto";
+}
+const rightClip = createClipObject({
+...clip,
+id: "c-" + Date.now() + "-" + Math.floor(Math.random() * 9999),
+name: clip.name + " (2)",
+el: rightEl,
+audioConnected: false,
+gainNode: null,
+start: Number(cut.toFixed(3)),
+sourceOffset: newOffset,
+duration: rightDur
+});
+state.clips.push(rightClip);
+state.selectedId = rightClip.id;
+syncAll();
+}
+function deleteSelected() {
+if (!state.selectedId) return;
+const clip = getSelectedClip();
+if (clip && clip.el && clip.el.pause) clip.el.pause();
+state.clips = state.clips.filter((c) => c.id !== state.selectedId);
+state.selectedId = null;
+recalcDuration();
+syncAll();
+}
+document.getElementById("splitBtn").onclick = splitSelected;
+document.getElementById("deleteBtn").onclick = deleteSelected;
+document.getElementById("zoomRange").addEventListener("input", (e) => {
+state.pxPerSec = parseInt(e.target.value, 10);
+renderTimeline();
+});
+// 9. ВОСПРОИЗВЕДЕНИЕ И ГОРЯЧИЕ КЛАВИШИ
+function togglePlay() {
+ensureAudioGraph();
+state.isPlaying = !state.isPlaying;
+document.getElementById("playBtn").textContent = state.isPlaying ? "❚❚" : "▶";
+if (state.isPlaying) {
+state.lastTs = performance.now();
+requestAnimationFrame(loop);
+} else {
+renderFrame();
+}
+}
+function loop(now) {
+if (!state.isPlaying) return;
+const dt = (now - state.lastTs) / 1000;
+state.lastTs = now;
+state.currentTime += dt;
+// Находим реальный конец последнего клипа
+let projectEnd = 0;
+state.clips.forEach((c) => { if (c.start + c.duration > projectEnd) projectEnd = c.start + c.duration; });
+if (projectEnd === 0) projectEnd = state.duration;
+if (state.isExporting) {
+const pct = Math.min(100, Math.round((state.currentTime / projectEnd) * 100));
+document.getElementById("expBar").style.width = pct + "%";
+document.getElementById("expPct").textContent = pct + "%";
+if (state.currentTime >= projectEnd) {
+finishExport();
+return;
+}
+} else if (state.currentTime >= state.duration) {
+state.currentTime = 0;
+}
+renderFrame();
+requestAnimationFrame(loop);
+}
+document.getElementById("playBtn").onclick = togglePlay;
+document.getElementById("toStartBtn").onclick = () => { state.currentTime = 0; renderFrame(); };
+document.getElementById("stepFwdBtn").onclick = () => { state.currentTime = Math.min(state.duration, state.currentTime + 1 / 30); renderFrame(); };
+window.addEventListener("keydown", (e) => {
+if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
+if (e.code === "Space") { e.preventDefault(); togglePlay(); }
+else if (e.code === "KeyS" || ((e.ctrlKey || e.metaKey) && e.code === "KeyB")) { e.preventDefault(); splitSelected(); }
+else if (e.code === "Delete" || e.code === "Backspace") { e.preventDefault(); deleteSelected(); }
+});
+// 10. ЭКСПОРТ ГОТОВОГО ВИДЕО СО ЗВУКОМ (MediaRecorder + AudioContext)
+const modal = document.getElementById("exportModal");
+document.getElementById("openExportBtn").onclick = () => {
+document.getElementById("exportProgressBox").style.display = "none";
+document.getElementById("startExportBtn").disabled = false;
+modal.classList.remove("hidden");
+};
+document.getElementById("closeExportBtn").onclick = () => {
+if (state.isExporting && state.recorder && state.recorder.state !== "inactive") {
+state.isExporting = false;
+state.isPlaying = false;
+state.recorder.stop();
+}
+modal.classList.add("hidden");
+};
+document.getElementById("startExportBtn").onclick = () => {
+if (state.clips.length === 0) return;
+ensureAudioGraph();
+const res = document.getElementById("expRes").value;
+const fps = parseInt(document.getElementById("expFps").value, 10);
+applyCanvasResolution(res === "1080" ? 1 : 0.6667);
+document.getElementById("exportProgressBox").style.display = "flex";
+document.getElementById("startExportBtn").disabled = true;
+const videoStream = canvas.captureStream(fps);
+const mixedStream = new MediaStream();
+videoStream.getVideoTracks().forEach((t) => mixedStream.addTrack(t));
+if (audioDest) {
+audioDest.stream.getAudioTracks().forEach((t) => mixedStream.addTrack(t));
+}
+const chunks = new Array();
+const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")
+? "video/webm;codecs=vp9,opus"
+: "video/webm";
+state.recorder = new MediaRecorder(mixedStream, { mimeType: mime, videoBitsPerSecond: 6000000 });
+state.recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+state.recorder.onstop = () => {
+applyCanvasResolution(1);
+if (chunks.length > 0 && state.isExporting) {
+const blob = new Blob(chunks, { type: "video/webm" });
+const url = URL.createObjectURL(blob);
+const a = document.createElement("a");
+a.href = url;
+a.download = ClipForge_${res}p_${fps}fps.webm;
+a.click();
+URL.revokeObjectURL(url);
+}
+state.isExporting = false;
+modal.classList.add("hidden");
+renderFrame();
+};
+state.isExporting = true;
+state.currentTime = 0;
+renderFrame();
+state.recorder.start();
+if (!state.isPlaying) togglePlay();
+};
+function finishExport() {
+state.isPlaying = false;
+document.getElementById("playBtn").textContent = "▶";
+if (state.recorder && state.recorder.state !== "inactive") {
+state.recorder.stop();
+}
+}
+function syncAll() {
+updateInspector();
+renderTimeline();
+renderFrame();
+}
+loadDemoScene();
+})();
