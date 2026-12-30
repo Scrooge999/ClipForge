@@ -772,3 +772,123 @@ document.getElementById('btnStartExport').onclick = () => {
 renderRuler();
 drawFrame();
 requestAnimationFrame(loop);
+
+// === ПРОКАЧКА ЗВУКА, ФИЛЬТРОВ, СКОРОСТИ И ХРОМАКЕЯ ===
+
+const audioPanel = document.getElementById('tab-audio');
+if (audioPanel && !document.getElementById('musicPackList')) {
+  const musicTitle = document.createElement('h3');
+  musicTitle.textContent = 'Фоновые биты и мелодии';
+  musicTitle.style.marginTop = '16px';
+  const musicList = document.createElement('div');
+  musicList.className = 'preset-list';
+  musicList.id = 'musicPackList';
+  musicList.innerHTML = `
+    <button class="preset-card" data-beat="lofi">🎧 Lo-Fi Chill (15 сек)</button>
+    <button class="preset-card" data-beat="phonk">🔥 Phonk Bass (15 сек)</button>
+    <button class="preset-card" data-beat="cyber">⚡ Synthwave Arp (15 сек)</button>
+  `;
+  audioPanel.appendChild(musicTitle);
+  audioPanel.appendChild(musicList);
+
+  musicList.querySelectorAll('.preset-card').forEach(btn => {
+    btn.onclick = () => {
+      const beatType = btn.dataset.beat;
+      const wavUrl = generateProceduralBeat(beatType, 15);
+      const aud = new Audio(wavUrl);
+      const id = 'm_' + Date.now();
+      const item = { id, name: btn.textContent.trim(), type: 'audio', url: wavUrl, duration: 15, el: aud };
+      state.media.push(item);
+      renderMediaList();
+      addClipFromMedia(item);
+    };
+  });
+}
+
+function generateProceduralBeat(type, seconds) {
+  const sampleRate = 22050;
+  const totalSamples = sampleRate * seconds;
+  const buffer = new ArrayBuffer(44 + totalSamples * 2);
+  const view = new DataView(buffer);
+
+  const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+  writeStr(0, 'RIFF');
+  view.setUint32(4, 36 + totalSamples * 2, true);
+  writeStr(8, 'WAVE');
+  writeStr(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, 'data');
+  view.setUint32(40, totalSamples * 2, true);
+
+  const notes = type === 'phonk' ? new Array(55, 55, 65.4, 49) : type === 'cyber' ? new Array(110, 130.8, 164.8, 146.8) : new Array(174.6, 164.8, 146.8, 130.8);
+
+  for (let i = 0; i < totalSamples; i++) {
+    const t = i / sampleRate;
+    const beatPos = (t * 2) % 1;
+    const step = Math.floor(t * 2) % notes.length;
+    const freq = notes.at(step);
+    let sample = 0;
+
+    if (type === 'phonk') {
+      const kick = Math.exp(-beatPos * 12) * Math.sin(2 * Math.PI * (120 - beatPos * 80) * t);
+      const bass = Math.tanh(Math.sin(2 * Math.PI * freq * t) * 2.5) * 0.4;
+      sample = kick * 0.6 + bass;
+    } else if (type === 'cyber') {
+      const arp = Math.sin(2 * Math.PI * freq * 2 * t) * Math.exp(-((t * 4) % 1) * 5);
+      const pad = Math.sin(2 * Math.PI * freq * t) * 0.3;
+      sample = arp * 0.4 + pad;
+    } else {
+      const chord = Math.sin(2 * Math.PI * freq * t) + 0.5 * Math.sin(2 * Math.PI * freq * 1.5 * t);
+      const hat = ((i * 1103515245 + 12345) % 100 / 100 - 0.5) * Math.exp(-((t * 4) % 1) * 25) * 0.2;
+      sample = chord * 0.25 + hat;
+    }
+
+    const clamped = Math.max(-1, Math.min(1, sample));
+    view.setInt16(44 + i * 2, clamped * 32767, true);
+  }
+
+  return URL.createObjectURL(new Blob(new Array(buffer), { type: 'audio/wav' }));
+}
+
+document.querySelectorAll('#sfxList .preset-card').forEach(btn => {
+  btn.onclick = () => {
+    const sfxType = btn.dataset.sfx;
+    const wavUrl = generateSfxWav(sfxType);
+    const aud = new Audio(wavUrl);
+    aud.play().catch(() => {});
+    const item = { id: 'm_' + Date.now(), name: btn.textContent.trim(), type: 'audio', url: wavUrl, duration: 1.2, el: aud };
+    state.media.push(item);
+    renderMediaList();
+    addClipFromMedia(item);
+  };
+});
+
+function generateSfxWav(type) {
+  const sampleRate = 22050;
+  const seconds = 1.2;
+  const totalSamples = Math.floor(sampleRate * seconds);
+  const buffer = new ArrayBuffer(44 + totalSamples * 2);
+  const view = new DataView(buffer);
+  const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+  writeStr(0, 'RIFF'); view.setUint32(4, 36 + totalSamples * 2, true); writeStr(8, 'WAVE');
+  writeStr(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true); view.setUint32(28, sampleRate * 2, true); view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true); writeStr(36, 'data'); view.setUint32(40, totalSamples * 2, true);
+
+  for (let i = 0; i < totalSamples; i++) {
+    const t = i / sampleRate;
+    let s = 0;
+    if (type === 'whoosh') s = (((i * 9301 + 49297) % 233280) / 233280 - 0.5) * Math.sin(Math.PI * Math.min(1, t / 0.8)) * 0.7;
+    else if (type === 'pop') s = Math.sin(2 * Math.PI * (350 + t * 1800) * t) * Math.exp(-t * 28) * 0.8;
+    else if (type === 'bass') s = Math.sin(2 * Math.PI * Math.max(35, 140 - t * 130) * t) * Math.exp(-t * 4) * 0.9;
+    else s = (Math.sin(2 * Math.PI * 880 * t) + Math.sin(2 * Math.PI * 1320 * t)) * Math.exp(-t * 6) * 0.4;
+    view.setInt16(44 + i * 2, Math.max(-1, Math.min(1, s)) * 32767, true);
+  }
+  return URL.createObjectURL(new Blob(new Array(buffer), { type: 'audio/wav' }));
+}
