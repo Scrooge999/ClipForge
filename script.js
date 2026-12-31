@@ -1507,3 +1507,94 @@ document.getElementById('inpVol').addEventListener('input', e => {
     booster.gain.value = volRatio;
   }
 });
+
+// === ЧИСТЫЙ ЭКСПОРТ СО ЗВУКОМ ДЛЯ МЕДИАПЛЕЕРА WINDOWS ===
+
+const exportAudioDest = boostAudioCtx.createMediaStreamDestination();
+
+getVolumeBooster = function(mediaEl) {
+  if (!mediaEl._gainNode) {
+    try {
+      if (boostAudioCtx.state === 'suspended') boostAudioCtx.resume();
+      const source = boostAudioCtx.createMediaElementSource(mediaEl);
+      const gain = boostAudioCtx.createGain();
+      source.connect(gain);
+      gain.connect(boostAudioCtx.destination);
+      gain.connect(exportAudioDest);
+      mediaEl._gainNode = gain;
+    } catch (e) {}
+  }
+  return mediaEl._gainNode;
+};
+
+document.getElementById('btnStartExport').onclick = () => {
+  if (state.duration <= 0) return;
+
+  const targetH = parseInt(document.getElementById('exportRes').value, 10);
+  const fps = parseInt(document.getElementById('exportFps').value, 10);
+  const bitrate = parseInt(document.getElementById('exportBitrate').value, 10);
+
+  const origW = canvas.width;
+  const origH = canvas.height;
+  const ratio = origW / origH;
+
+  if (ratio >= 1) {
+    canvas.height = targetH;
+    canvas.width = Math.round(targetH * ratio);
+  } else {
+    canvas.width = targetH;
+    canvas.height = Math.round(targetH / ratio);
+  }
+
+  const progressBox = document.getElementById('exportProgressBox');
+  const bar = document.getElementById('exportBar');
+  const statusText = document.getElementById('exportStatusText');
+  progressBox.classList.remove('hidden');
+
+  if (boostAudioCtx.state === 'suspended') boostAudioCtx.resume();
+  state.clips.forEach(c => { if (c.el) getVolumeBooster(c.el); });
+
+  const videoStream = canvas.captureStream(fps);
+  const combinedTracks = new Array(...videoStream.getVideoTracks());
+  exportAudioDest.stream.getAudioTracks().forEach(t => combinedTracks.push(t));
+
+  const finalStream = new MediaStream(combinedTracks);
+  const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')
+    ? 'video/webm;codecs=vp9,opus'
+    : 'video/webm';
+
+  const recorder = new MediaRecorder(finalStream, { mimeType: mime, videoBitsPerSecond: bitrate });
+  const chunks = new Array();
+
+  recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+  recorder.onstop = () => {
+    canvas.width = origW;
+    canvas.height = origH;
+    drawFrame();
+
+    const blob = new Blob(chunks, { type: 'video/webm' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = (document.getElementById('projectName').value || 'ClipForge_Video') + '_' + targetH + 'p.webm';
+    a.click();
+
+    progressBox.classList.add('hidden');
+    exportModal.classList.add('hidden');
+    forceSilenceEverything();
+  };
+
+  state.currentTime = 0;
+  recorder.start();
+  togglePlay(true);
+
+  const timer = setInterval(() => {
+    const pct = Math.min(100, Math.round((state.currentTime / state.duration) * 100));
+    bar.style.width = pct + '%';
+    statusText.textContent = `Рендеринг ${targetH}p (${fps} FPS): ${pct}%`;
+    if (!state.isPlaying || state.currentTime >= state.duration) {
+      clearInterval(timer);
+      if (recorder.state !== 'inactive') recorder.stop();
+    }
+  }, 100);
+};
