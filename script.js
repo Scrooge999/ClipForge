@@ -1384,3 +1384,65 @@ window.addEventListener('keydown', e => {
     document.getElementById('btnDelete').click();
   }
 });
+
+// === АБСОЛЮТНЫЙ КОНТРОЛЬ ЗВУКА (ПЕРЕХВАТ ВСЕХ ПЛЕЕРОВ БРАУЗЕРА) ===
+
+const activeMediaRegistry = new Set();
+const nativeMediaPlay = HTMLMediaElement.prototype.play;
+
+HTMLMediaElement.prototype.play = function() {
+  activeMediaRegistry.add(this);
+  if (!state.isPlaying) {
+    this.pause();
+    return Promise.resolve();
+  }
+  return nativeMediaPlay.apply(this, arguments);
+};
+
+function forceSilenceEverything() {
+  state.isPlaying = false;
+  const playBtn = document.getElementById('btnPlayPause');
+  if (playBtn) playBtn.textContent = '▶';
+
+  activeMediaRegistry.forEach(mediaEl => {
+    try {
+      mediaEl.pause();
+    } catch (e) {}
+  });
+
+  state.clips.forEach(c => {
+    if (c.el && typeof c.el.pause === 'function') {
+      try { c.el.pause(); } catch (e) {}
+    }
+  });
+
+  state.media.forEach(m => {
+    if (m.el && typeof m.el.pause === 'function') {
+      try { m.el.pause(); } catch (e) {}
+    }
+  });
+}
+
+togglePlay = function(force) {
+  const nextState = typeof force === 'boolean' ? force : !state.isPlaying;
+  if (!nextState) {
+    forceSilenceEverything();
+    return;
+  }
+  state.isPlaying = true;
+  document.getElementById('btnPlayPause').textContent = '⏸';
+  syncMediaPlayback(true);
+};
+
+document.getElementById('btnPlayPause').onclick = () => togglePlay();
+document.getElementById('btnToStart').onclick = () => {
+  forceSilenceEverything();
+  state.currentTime = 0;
+  drawFrame();
+};
+document.getElementById('btnToEnd').onclick = () => {
+  forceSilenceEverything();
+  state.currentTime = state.duration;
+  drawFrame();
+};
+
