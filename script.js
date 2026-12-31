@@ -1446,3 +1446,64 @@ document.getElementById('btnToEnd').onclick = () => {
   drawFrame();
 };
 
+// === РЕАЛЬНОЕ УСИЛЕНИЕ ЗВУКА ДО 200% И ПЛАВНАЯ СКОРОСТЬ ДО 4X ===
+
+const boostAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+function getVolumeBooster(mediaEl) {
+  if (!mediaEl._gainNode) {
+    try {
+      if (boostAudioCtx.state === 'suspended') boostAudioCtx.resume();
+      const source = boostAudioCtx.createMediaElementSource(mediaEl);
+      const gain = boostAudioCtx.createGain();
+      source.connect(gain);
+      gain.connect(boostAudioCtx.destination);
+      mediaEl._gainNode = gain;
+    } catch (e) {}
+  }
+  return mediaEl._gainNode;
+}
+
+syncMediaPlayback = function(play) {
+  if (!play) {
+    forceSilenceEverything();
+    return;
+  }
+  state.clips.forEach(c => {
+    if (!c.el) return;
+    const inRange = state.currentTime >= c.start && state.currentTime <= c.start + c.duration;
+    if (inRange) {
+      const spd = c.speed || 1;
+      c.el.playbackRate = spd;
+
+      const volRatio = (c.volume ?? 100) / 100;
+      const booster = getVolumeBooster(c.el);
+      if (booster) {
+        c.el.volume = 1;
+        booster.gain.value = volRatio;
+      } else {
+        c.el.volume = Math.min(1, volRatio);
+      }
+
+      const target = (state.currentTime - c.start) * spd + (c.offset || 0);
+      const driftLimit = Math.max(0.45, spd * 0.35);
+      if (Math.abs(c.el.currentTime - target) > driftLimit) {
+        c.el.currentTime = Math.min(c.el.duration || target, target);
+      }
+      if (c.el.paused) c.el.play().catch(() => {});
+    } else if (!c.el.paused) {
+      c.el.pause();
+    }
+  });
+};
+
+document.getElementById('inpVol').addEventListener('input', e => {
+  const clip = getSelectedClip();
+  if (!clip || !clip.el) return;
+  const volRatio = parseFloat(e.target.value) / 100;
+  const booster = getVolumeBooster(clip.el);
+  if (booster) {
+    clip.el.volume = 1;
+    booster.gain.value = volRatio;
+  }
+});
